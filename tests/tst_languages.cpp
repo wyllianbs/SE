@@ -9,6 +9,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <unistd.h>
+
 class TestLanguages : public QObject
 {
     Q_OBJECT
@@ -350,7 +352,12 @@ private Q_SLOTS:
         QVERIFY(Language::ensureOutputDir());
         const QFileInfo fi(Language::outputDir());
         QVERIFY(fi.isDir());
-        QVERIFY(!Language::outputDir().startsWith(QLatin1String("/tmp/")));
+        // Não é mais o /tmp/slayer_out compartilhado: fica no cache do usuário (que,
+        // no build do pacote, também mora num HOME temporário sob /tmp).
+        QVERIFY(Language::outputDir() != QLatin1String("/tmp/slayer_out"));
+        QVERIFY(Language::outputDir().startsWith(
+            QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QLatin1Char('/')));
+        QCOMPARE(fi.ownerId(), uint(::getuid()));
         const auto others = QFileDevice::ReadGroup | QFileDevice::WriteGroup | QFileDevice::ExeGroup
                             | QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ExeOther;
         QVERIFY(!(fi.permissions() & others));
