@@ -59,8 +59,8 @@ QList<HelpTopic> HelpDialog::topics()
             "name). A ● in the tab marks unsaved changes; closing asks before discarding them.</p>")
              .arg(keys("Ctrl+S"), keys("Ctrl+Shift+S"), keys("Ctrl+L"))},
         {tr("Running code"), tr("run execute compile build f5 gcc g++ go java javac python flags tool multiple files modules header linker main file master run target entry point"),
-         tr("<p>%1 saves the file and runs it in the terminal. C, C++ and Rust are compiled to "
-            "<code>/tmp/slayer_out</code> and then executed; interpreted languages run directly.</p>"
+         tr("<p>%1 saves the file and runs it in the terminal. C, C++ and Rust are compiled into a "
+            "private folder (<code>~/.cache/slayer-editor/slayer-editor/out</code>) and then executed; interpreted languages run directly.</p>"
             "<p>For C, C++, Go and Java, the sibling source files in the same folder that do not have their own "
             "<code>main()</code> are compiled together, so a program split across files (e.g. a module and its "
             "<code>.h</code> header, a Go package, or several Java classes) builds and runs without a Makefile. "
@@ -82,7 +82,7 @@ QList<HelpTopic> HelpDialog::topics()
             "for each language in <b>Settings → Languages</b> — every language can be renamed (for example “LLVM” "
             "instead of the tool) and given a badge from the built-in library (Zig, Kotlin, Swift and many more) or "
             "an image file of your own; the default badge follows the language. Add your own language (Ruby, Lua, "
-            "Perl…) with <b>Add Language…</b> and tick <b>Compiled</b> to build it to <code>/tmp/slayer_out</code> "
+            "Perl…) with <b>Add Language…</b> and tick <b>Compiled</b> to build it in that private folder "
             "(like C/C++) instead of just passing the file to the tool. For any compiled language, <b>Run after "
             "building</b> (on by default) chooses whether %1 also runs the binary or only builds it.</p>")
              .arg(keys("F5"), keys("Alt+F5"), keys("F4"))},
@@ -106,15 +106,16 @@ QList<HelpTopic> HelpDialog::topics()
              .arg(keys("Ctrl+Shift+L"), keys("Ctrl+Shift+T"), keys("Ctrl+Shift+R"), keys("Ctrl+Alt+→"),
                   keys("Ctrl+Alt+←"))},
         {tr("Find and replace"), tr("find search replace next previous case word"),
-         tr("<p>%1 toggles the find bar (press it again, or <b>Esc</b>, to close it) and %2 opens the replace bar. "
-            "%3 / %4 jump to the next or previous match; "
+         tr("<p>%1 opens the find bar (pressing it again only puts the focus back in the search field) and %2 "
+            "opens the replace bar; <b>Esc</b> or the ✕ button closes it. %3 / %4 jump to the next or previous match; "
             "<b>Aa</b> matches case and <b>Word</b> whole words.</p>")
              .arg(keys("Ctrl+F"), keys("Ctrl+H"), keys("F3"), keys("Shift+F3"))},
         {tr("Code completion"), tr("completion autocomplete suggestion popup ctrl space intellisense"),
-         tr("<p>Suggestions appear after two letters: words of the file, language keywords and, when a language "
-            "server runs, its items (shown first). %1 opens the list at any time. %2 or %3 accept, %4 closes.</p>"
+         tr("<p>Suggestions appear after two letters as gray text at the cursor: words near the cursor, language "
+            "keywords and, when a language server runs, its items (first). %1 shows a suggestion at any time; %2 "
+            "accepts it and %3 dismisses it.</p>"
             "<p>Turn it on or off in <b>View</b> or <b>Settings → Editor → Features</b>.</p>")
-             .arg(keys("Ctrl+Space"), keys("Enter"), keys("Tab"), keys("Esc"))},
+             .arg(keys("Ctrl+Space"), keys("Tab"), keys("Esc"))},
         {tr("Language servers (LSP)"), tr("lsp language server clangd pylsp pyright rust-analyzer gopls diagnostics errors warnings underline completion go to definition hover documentation format formatting gofumpt json settings configuration inlay hints inlayhint type parameter names secondary server merge python"),
          tr("<p>With a language server installed, errors and warnings are underlined (red, yellow, blue) and the "
             "line number takes their color. Hover the underline for the message; the message of the cursor line "
@@ -210,10 +211,14 @@ QList<HelpTopic> HelpDialog::topics()
             "polling requests.</p>"
             "<p>The server (built-in or an external one such as <code>php -S</code>), host, port, browser, reload "
             "mode and debounce delay are in <b>Settings → Preview</b>. "
-            "In 'On all changes' mode the debounce delay (default 500 ms) avoids a reload on every keystroke.</p>")
+            "In 'On all changes' mode the debounce delay (default 500 ms) avoids a reload on every keystroke.</p>"
+            "<p>If the page uses absolute paths (<code>/css/…</code>), the server publishes the folder that "
+            "contains them, and the page's JavaScript can read everything in it (hidden files are never served). "
+            "To keep that within chosen folders, list them under <b>Settings → Preview → Access</b>; empty means "
+            "no restriction.</p>")
              .arg(keys("Shift+F5"))},
         {tr("Performance mode"), tr("performance large big file slow highlighting minified fast"),
-         tr("<p><b>Settings → Editor → Performance</b> (off by default) turns off syntax highlighting, code folding, "
+         tr("<p><b>Settings → Editor → Performance</b> (automatic by default) turns off syntax highlighting, code folding, "
             "the minimap, indent guides and occurrence highlighting. <b>Automatic</b> decides when a file is opened: "
             "more lines or MB than the limits set there, or a line longer than 10,000 characters (minified code). "
             "<b>Always</b> applies to every file. The status bar shows “Performance” while it is on.</p>")},

@@ -7,6 +7,9 @@
 #include <QHash>
 #include <QRegularExpression>
 #include <QSet>
+#include <QStandardPaths>
+
+#include <unistd.h>
 
 namespace {
 
@@ -28,6 +31,28 @@ bool definesEntryPoint(const QString &path)
     return mainRe.match(text).hasMatch();
 }
 
+/** Substitui os marcadores numa única passada: o texto inserido (nomes de
+ *  arquivo) nunca é reexaminado, então "a%b$(cmd).py" não vira código. */
+QString expandOnce(const QString &tmpl, const QList<QPair<QString, QString>> &values)
+{
+    QString out;
+    out.reserve(tmpl.size() + 128);
+    for (int i = 0; i < tmpl.size();) {
+        bool hit = false;
+        for (const auto &[key, value] : values) {
+            if (QStringView(tmpl).mid(i).startsWith(key)) {
+                out += value;
+                i += key.size();
+                hit = true;
+                break;
+            }
+        }
+        if (!hit)
+            out += tmpl.at(i++);
+    }
+    return out;
+}
+
 QList<Language> buildLanguages()
 {
     QList<Language> list;
@@ -40,7 +65,7 @@ QList<Language> buildLanguages()
          "size_t", "bool", "int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t",
          "uint32_t", "uint64_t", "FILE"},
         "//", "/*", "*/",
-        QStringLiteral("mkdir -p /tmp/slayer_out && {tool} {flags} %F -o /tmp/slayer_out/%b && /tmp/slayer_out/%b")});
+        QStringLiteral("mkdir -p {out} && {tool} {flags} %F -o {out}/%b && {out}/%b")});
 
     list.append({QStringLiteral("cpp"), QStringLiteral("C++"), {"cpp", "cc", "cxx", "hpp", "hh", "hxx"},
         {"alignas", "alignof", "auto", "break", "case", "catch", "class", "const", "const_cast",
@@ -56,7 +81,7 @@ QList<Language> buildLanguages()
          "short", "signed", "unsigned", "void", "wchar_t", "size_t", "string", "vector", "map",
          "set", "unique_ptr", "shared_ptr", "ostream", "istream", "std"},
         "//", "/*", "*/",
-        QStringLiteral("mkdir -p /tmp/slayer_out && {tool} {flags} %F -o /tmp/slayer_out/%b && /tmp/slayer_out/%b")});
+        QStringLiteral("mkdir -p {out} && {tool} {flags} %F -o {out}/%b && {out}/%b")});
 
     list.append({QStringLiteral("python"), QStringLiteral("Python"), {"py", "pyw"},
         {"and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del",
@@ -77,7 +102,7 @@ QList<Language> buildLanguages()
          "f32", "f64", "bool", "char", "str", "String", "Option", "Result", "Vec", "Box", "Rc",
          "Arc"},
         "//", "/*", "*/",
-        QStringLiteral("mkdir -p /tmp/slayer_out && {tool} {flags} %f -o /tmp/slayer_out/%b && /tmp/slayer_out/%b")});
+        QStringLiteral("mkdir -p {out} && {tool} {flags} %f -o {out}/%b && {out}/%b")});
 
     list.append({QStringLiteral("go"), QStringLiteral("Go"), {"go"},
         {"break", "default", "func", "interface", "select", "case", "defer", "go", "map",
@@ -113,8 +138,8 @@ QList<Language> buildLanguages()
         "//", "/*", "*/",
         // Compila todos os .java da pasta (javac = {tool}) e roda a classe do master
         // (%b = nome do arquivo = nome da classe pública). Sem declaração de package.
-        QStringLiteral("mkdir -p /tmp/slayer_out && {tool} {flags} %F -d /tmp/slayer_out "
-                       "&& java -cp /tmp/slayer_out %b")});
+        QStringLiteral("mkdir -p {out} && {tool} {flags} %F -d {out} "
+                       "&& java -cp {out} %b")});
 
     list.append({QStringLiteral("bash"), QStringLiteral("Shell"), {"sh", "bash"},
         {"if", "then", "else", "elif", "fi", "case", "esac", "for", "while", "until", "do",
@@ -124,7 +149,7 @@ QList<Language> buildLanguages()
         "#", QString(), QString(),
         QStringLiteral("{tool} {flags} %f")});
 
-    const QString compiled = QStringLiteral("mkdir -p /tmp/slayer_out && {tool} {flags} %f -o /tmp/slayer_out/%b && /tmp/slayer_out/%b");
+    const QString compiled = QStringLiteral("mkdir -p {out} && {tool} {flags} %f -o {out}/%b && {out}/%b");
     const QString interpreted = QStringLiteral("{tool} {flags} %f");
 
     list.append({QStringLiteral("ruby"), QStringLiteral("Ruby"), {"rb"},
@@ -175,7 +200,7 @@ QList<Language> buildLanguages()
          "while", "do", "for", "to", "downto", "repeat", "until", "case", "of", "uses", "and", "or", "not"},
         {"integer", "real", "boolean", "char", "string", "writeln", "readln"},
         "//", "{", "}",
-        QStringLiteral("mkdir -p /tmp/slayer_out && {tool} {flags} -FE/tmp/slayer_out %f && /tmp/slayer_out/%b")});
+        QStringLiteral("mkdir -p {out} && {tool} {flags} -FE{out} %f && {out}/%b")});
     // HTML e CSS: realce e reconhecimento. A pré-visualização (abrir no
     // navegador / servidor) é tratada à parte, não por um comando de shell.
     list.append({QStringLiteral("html"), QStringLiteral("HTML"), {"html", "htm", "xhtml"},
@@ -461,8 +486,8 @@ const Language &Language::byId(const QString &id)
 
 bool Language::isCompiled() const
 {
-    // As compiladas geram e executam /tmp/slayer_out/<base>.
-    return runCommand.contains(QLatin1String("/tmp/slayer_out/%b"));
+    // As compiladas geram e executam {out}/<base> (pasta privada do usuário).
+    return runCommand.contains(QLatin1String("{out}/%b"));
 }
 
 QString Language::commandFor(const QString &filePath, const QString &tool, const QString &flags,
@@ -472,33 +497,78 @@ QString Language::commandFor(const QString &filePath, const QString &tool, const
     QString cmd = (interactive && !interactiveCommand.isEmpty()) ? interactiveCommand : runCommand;
     // Compiladas sem "executar após compilar": remove o passo final de execução.
     if (!runAfterBuild)
-        cmd.replace(QLatin1String(" && /tmp/slayer_out/%b"), QString());
+        cmd.replace(QLatin1String(" && {out}/%b"), QString());
+    // {tool} e {flags} vêm do usuário (confiáveis): entram como texto do modelo.
     cmd.replace(QLatin1String("{tool}"), tool.trimmed());
     cmd.replace(QLatin1String("{flags}"), flags.trimmed());
     cmd = cmd.simplified(); // flags vazias deixam espaços duplos
-    cmd.replace(QLatin1String("%f"), shellQuote(info.fileName()));
-    cmd.replace(QLatin1String("%b"), shellQuote(info.completeBaseName()));
-    cmd.replace(QLatin1String("%d"), shellQuote(info.absolutePath()));
+
+    QList<QPair<QString, QString>> values{
+        {QStringLiteral("%f"), shellQuote(info.fileName())},
+        {QStringLiteral("%b"), shellQuote(info.completeBaseName())},
+        {QStringLiteral("%d"), shellQuote(info.absolutePath())},
+        {QStringLiteral("{out}"), shellQuote(outputDir())},
+    };
     // %F: o arquivo atual mais os outros fontes da mesma linguagem na pasta que
     // NÃO têm seu próprio main() — liga módulos auxiliares (ex.: calc.c) sem
-    // puxar outros programas. Headers (.h/.hpp…) nunca são compilados.
+    // puxar outros programas. Headers (.h/.hpp…) nunca são compilados. Cada
+    // nome leva "./" na frente: um vizinho "@x.c" ou "-fplugin=….c" não pode
+    // virar opção do compilador; nomes com caracteres de controle ficam de fora.
     if (cmd.contains(QLatin1String("%F"))) {
         static const QSet<QString> headerExt{QStringLiteral("h"), QStringLiteral("hpp"),
                                               QStringLiteral("hh"), QStringLiteral("hxx")};
-        QStringList sources{shellQuote(info.fileName())};
+        QStringList sources{shellQuote(QStringLiteral("./") + info.fileName())};
         QStringList filters;
         for (const QString &ext : extensions)
             if (!headerExt.contains(ext.toLower()))
                 filters << QLatin1String("*.") + ext;
         const QDir dir(info.absolutePath());
         for (const QFileInfo &fi : dir.entryInfoList(filters, QDir::Files, QDir::Name)) {
-            if (fi.fileName() == info.fileName() || definesEntryPoint(fi.absoluteFilePath()))
+            if (fi.fileName() == info.fileName() || hasControlChars(fi.fileName())
+                || definesEntryPoint(fi.absoluteFilePath()))
                 continue;
-            sources << shellQuote(fi.fileName());
+            sources << shellQuote(QStringLiteral("./") + fi.fileName());
         }
-        cmd.replace(QLatin1String("%F"), sources.join(QLatin1Char(' ')));
+        values.append({QStringLiteral("%F"), sources.join(QLatin1Char(' '))});
     }
-    return cmd;
+    // Uma única passada: o texto inserido nunca é reexaminado.
+    return expandOnce(cmd, values);
+}
+
+QString Language::outputDir()
+{
+    // Pasta privada do usuário (~/.cache/slayer-editor/slayer-editor/out), não
+    // /tmp: lá outro usuário poderia criar a pasta antes e trocar o binário.
+    return QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/out");
+}
+
+bool Language::ensureOutputDir(QString *error)
+{
+    const QString dir = outputDir();
+    if (!QDir().mkpath(dir)) {
+        if (error)
+            *error = QCoreApplication::translate("Language", "Could not create %1").arg(dir);
+        return false;
+    }
+    const QFileInfo fi(dir);
+    if (fi.isSymLink() || fi.ownerId() != uint(::getuid())) {
+        if (error)
+            *error = QCoreApplication::translate("Language", "%1 is not a private folder of yours").arg(dir);
+        return false;
+    }
+    QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    return true;
+}
+
+bool Language::hasControlChars(const QString &text)
+{
+    // C0 (inclui Tab, Enter, ESC, Ctrl+U), DEL e C1: digitados no terminal viram teclas.
+    for (const QChar c : text) {
+        const char16_t u = c.unicode();
+        if (u < 0x20 || u == 0x7f || (u >= 0x80 && u <= 0x9f))
+            return true;
+    }
+    return false;
 }
 
 Language Language::custom(const QString &name, const QStringList &extensions, bool compiled)
@@ -508,10 +578,10 @@ Language Language::custom(const QString &name, const QStringList &extensions, bo
     lang.displayName = name;
     lang.extensions = extensions;
     lang.lineComment = QStringLiteral("#");
-    // Compilada: gera o binário em /tmp/slayer_out e o executa (como C/C++).
+    // Compilada: gera o binário em {out} e o executa (como C/C++).
     // Interpretada: só passa o arquivo à ferramenta.
     lang.runCommand = compiled
-        ? QStringLiteral("mkdir -p /tmp/slayer_out && {tool} {flags} %f -o /tmp/slayer_out/%b && /tmp/slayer_out/%b")
+        ? QStringLiteral("mkdir -p {out} && {tool} {flags} %f -o {out}/%b && {out}/%b")
         : QStringLiteral("{tool} {flags} %f");
     return lang;
 }

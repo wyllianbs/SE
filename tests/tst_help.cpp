@@ -40,7 +40,7 @@ private Q_SLOTS:
         for (const char *k : {"Ctrl+P", "Ctrl+Shift+F", "Ctrl+Shift+O", "F4", "Ctrl+Shift+B", "Ctrl+F5", "F9", "Ctrl+`"})
             QVERIFY2(html.contains(QLatin1String(k)), k);
     }
-    void searchesBodyText() { QVERIFY(titles("slayer_out").contains("Running code")); }
+    void searchesBodyText() { QVERIFY(titles("private folder").contains("Running code")); }
 };
 
 QTEST_APPLESS_MAIN(TestHelp)

@@ -179,6 +179,7 @@ private:
     QList<FoldRegion> m_regions;
     QSet<int> m_folded;
     bool m_foldingEnabled = true;
+    bool m_hasHiddenBlocks = false; //< algum bloco está escondido por dobra?
     int m_lastBlockCount = 1;
     QTimer *m_foldTimer;
 };

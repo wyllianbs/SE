@@ -10,8 +10,6 @@
 
 #include <functional>
 
-class QCompleter;
-class QStringListModel;
 class QMimeData;
 class QTimer;
 
@@ -216,7 +214,9 @@ private:
     mutable QString m_plainText;
     mutable int m_plainRevision = -1;
     QString diagnosticTextAt(const QPoint &viewportPos) const;
-    void insertCompletion(const QString &word);
+    /** Linha → severidade mais grave (gutter); refeito só quando os diagnósticos mudam. */
+    void rebuildDiagnosticMap();
+    QHash<int, int> m_diagSeverity;
 
     QWidget *m_lineNumberArea;
     QWidget *m_minimap = nullptr;
@@ -249,8 +249,6 @@ private:
     QString whitespaceForColumns(int columns) const;
     /** Coluna visual (expandindo \t por tabWidth) até `pos` caracteres da linha. */
     int visualColumn(const QString &line, int pos) const;
-    QCompleter *m_completer;
-    QStringListModel *m_completionModel;
     CompletionProvider m_provider;
     DefinitionProvider m_definitionProvider;
     HoverProvider m_hoverProvider;

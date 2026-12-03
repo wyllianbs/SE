@@ -3,6 +3,82 @@
 All notable changes are also published on the
 [GitHub releases](https://github.com/wyllianbs/SE/releases) page.
 
+## 1.0.0 — 2026-12-03
+
+- **Ctrl+F no longer closes the find bar.** As in most editors, *Find*
+  (Ctrl+F or the magnifier icon) now always opens the bar and puts the focus
+  in the search field — taking the selected text, if any; pressing it again
+  while the bar is open just refocuses the field instead of hiding the bar.
+  Close it with **Esc** or its ✕ button. The help entry was updated.
+
+### Security
+
+- **Live preview server hardened.** It now rejects requests whose `Host`
+  header is not its own address (blocking DNS-rebinding attacks from web pages
+  open in the browser), never serves hidden files or folders (`.env`, `.git/`,
+  `.ssh/`…), does not follow symlinks out of the site folder, and limits open
+  connections, slow requests and file size.
+- New **Settings ▸ Preview ▸ Access**: the folders the live preview may publish.
+  When a page uses absolute paths (`/css/…`) the preview serves the folder that
+  contains them — and the page's JavaScript can read everything in it. Empty
+  (the default) keeps the previous behaviour, with no restriction; list folders
+  (one per line, `~/` for home) to keep the site root inside them.
+- **Run (F5) is hardened against crafted file names.** Placeholders are expanded
+  in a single pass (a file named `a%b$(cmd).py` no longer runs `cmd`), sibling
+  sources are passed as `./name` (a neighbour called `@x.c` or `-fplugin=….c`
+  can no longer inject compiler options), and names with control characters
+  (which would be typed into the shell as keys such as Ctrl+U) are refused.
+- Compiled programs are now built in a **private per-user folder**
+  (`~/.cache/slayer-editor/slayer-editor/out`, mode 0700) instead of the shared
+  `/tmp/slayer_out`, where another user of the machine could replace the binary
+  before it ran. The debugger uses the same folder.
+- A language or debug server sending a huge `Content-Length` can no longer
+  freeze the editor; oversized or garbage messages are discarded.
+- The `SLAYER_DEBUG_*` screenshot hooks are a build option
+  (`-DSLAYER_DEBUG_HOOKS`) and are left out of the Debian package, which is
+  also built with full hardening (`hardening=+all`, immediate binding).
+
+### Fixes
+
+- Opening a FIFO, a device or a file over 512 MB is refused instead of freezing
+  the editor; large (over 64 MB) or binary-looking files ask before opening.
+- Formatting edits that arrive after you kept typing are discarded instead of
+  scrambling the text; *Auto-Format on Save* saves unformatted if the language
+  server does not answer within 3 s; inserts at the same position keep the
+  server's order.
+- Run no longer types the command into a program that ignores Ctrl+C (vim,
+  less, a REPL) in the terminal: after a few tries it runs in a new tab.
+- Live preview through an external server (e.g. `php -S`) no longer breaks
+  with compressed responses or keep-alive connections.
+- An unbalanced quote in the preview browser command no longer crashes the app.
+- The UI scale (`QT_SCALE_FACTOR`) is no longer inherited by the terminal,
+  programs run from the editor and language servers.
+- *View Difference* compares in the file's own encoding.
+- New File/Rename in the project tree refuse names that leave the folder and
+  never overwrite an existing file.
+- The debugger accepts a compiler or Python tool with arguments
+  (e.g. `ccache gcc`, `python3 -X dev`).
+- The help now describes the inline completion (Tab accepts, Esc dismisses).
+
+### Performance
+
+- Bracket matching no longer scans the whole document on every cursor move
+  (it took over 2 s per move next to an unmatched `{` in a 10 MB file); the
+  search is bounded and skipped for HTML tags in performance mode.
+- Completion collects words around the cursor instead of copying and scanning
+  the whole file on every key, and skips that in performance mode.
+- Find in Project cancels the previous search; Quick Open filters after a short
+  pause; the git branch in the status bar is cached; folding and diagnostics no
+  longer walk every line on each edit; documents in performance mode are not
+  sent to language servers, and nothing is copied when servers are off.
+- **Performance mode is now *Automatic* by default** (it was *Off*): large
+  files (over the line/size limits in Settings ▸ Editor, or with a line longer
+  than 10,000 characters) open without highlighting and the other costly
+  features, instead of freezing the editor for seconds. Settings already saved
+  keep their value.
+- Builds without a build type now default to `RelWithDebInfo` (optimized).
+- The minimum Qt version is now correctly stated as 6.7.
+
 ## 0.8.0 — 2026-11-24
 
 - New **LLVM IR** files (`.ll`, or a custom language whose tool is `lli`/`llc`)

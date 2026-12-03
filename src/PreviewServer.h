@@ -68,12 +68,23 @@ public:
     using ContentProvider = std::function<bool(const QString &absPath, QByteArray &out)>;
     void setContentProvider(ContentProvider provider) { m_provider = std::move(provider); }
 
+    /**
+     * Raiz a servir para pré-visualizar filePath. Se o HTML usa caminhos
+     * absolutos ("/css/…"), sobe até 8 níveis até o ancestral que mais os
+     * contém. Com `allowedDirs` vazio (padrão) a subida é livre, até "/"; senão
+     * a raiz fica dentro dessas pastas ("~/" = HOME) e devolve vazio se a página
+     * estiver fora de todas.
+     */
+    static QString siteRoot(const QString &filePath, const QString &html, const QStringList &allowedDirs = {});
+
 private:
     void onNewConnection();
     void serve(QTcpSocket *sock, const QByteArray &request);
     void proxyTo(QTcpSocket *client, const QByteArray &request);
     void finishProxyResponse(QTcpSocket *client, const QByteArray &resp);
     QByteArray injectReload(const QByteArray &html) const;
+    /** O cabeçalho Host da requisição é um nome deste servidor? (anti DNS rebinding) */
+    bool hostAllowed(const QByteArray &request) const;
 
     QTcpServer *m_server = nullptr;
     QString m_root;

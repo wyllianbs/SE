@@ -253,7 +253,8 @@ int Project::fuzzyScore(const QString &pattern, const QString &candidate)
 }
 
 QList<Project::Match> Project::search(const QString &root, const QStringList &files, const QString &pattern,
-                                      SearchOptions options, int limit, bool *truncated)
+                                      SearchOptions options, int limit, bool *truncated,
+                                      const std::atomic_bool *cancel)
 {
     QList<Match> out;
     if (truncated)
@@ -269,6 +270,8 @@ QList<Project::Match> Project::search(const QString &root, const QStringList &fi
         return out;
     const QDir base(root);
     for (const QString &rel : files) {
+        if (cancel && cancel->load())
+            break; // outra busca começou: esta para
         QFile f(base.filePath(rel));
         if (f.size() > kMaxSearchFileSize || !f.open(QIODevice::ReadOnly))
             continue;

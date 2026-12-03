@@ -203,7 +203,9 @@ private:
     void autoSavePending();
     void changeEncoding(const QString &encoding, bool bom);
     void buildStatusBar();
-    QString gitBranchFor(const QString &filePath) const;
+    QString gitBranchFor(const QString &filePath) const;      //< com cache de 3 s por pasta
+    QString gitBranchUncached(const QString &filePath) const;
+    mutable QHash<QString, QPair<QString, qint64>> m_branchCache; //< pasta → (branch, lido em ms)
     Theme m_theme;
     AppSettings m_settings;
     QString m_lastDir;

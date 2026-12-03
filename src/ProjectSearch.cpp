@@ -74,6 +74,8 @@ void ProjectSearch::setProject(Project *project)
 {
     if (m_project)
         disconnect(m_project, nullptr, this, nullptr);
+    if (m_cancel)
+        m_cancel->store(true);
     m_project = project;
     ++m_generation;
     m_results->clear();
@@ -119,8 +121,12 @@ void ProjectSearch::runOn(const QStringList &files)
     o.wholeWord = m_word->isChecked();
     o.regex = m_regex->isChecked();
     auto result = std::make_shared<std::pair<QList<Project::Match>, bool>>();
+    if (m_cancel)
+        m_cancel->store(true); // a busca anterior para no próximo arquivo
+    m_cancel = std::make_shared<std::atomic_bool>(false);
+    const auto cancel = m_cancel;
     QThread *thread = QThread::create([=]() {
-        result->first = Project::search(root, files, pattern, o, kMaxMatches, &result->second);
+        result->first = Project::search(root, files, pattern, o, kMaxMatches, &result->second, cancel.get());
     });
     connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     connect(thread, &QThread::finished, this, [this, result, generation, pattern]() {

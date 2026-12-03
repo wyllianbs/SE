@@ -2,6 +2,8 @@
 #include "../src/Settings.h"
 
 #include <QCoreApplication>
+#include <QFile>
+#include <QFileInfo>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -180,8 +182,8 @@ private Q_SLOTS:
         wr("other.c", "int main(void){ return 0; }\n");       // outro programa: tem main()
         const QString cmd = Language::byId(QStringLiteral("c"))
                                 .commandFor(dir.filePath(QStringLiteral("main.c")), QStringLiteral("gcc"), QString());
-        QVERIFY2(cmd.contains(QLatin1String("'main.c'")), qPrintable(cmd));
-        QVERIFY2(cmd.contains(QLatin1String("'mod.c'")), qPrintable(cmd));
+        QVERIFY2(cmd.contains(QLatin1String("'./main.c'")), qPrintable(cmd));
+        QVERIFY2(cmd.contains(QLatin1String("'./mod.c'")), qPrintable(cmd));
         QVERIFY2(!cmd.contains(QLatin1String("other.c")), qPrintable(cmd));
         QVERIFY2(!cmd.contains(QLatin1String("mod.h")), qPrintable(cmd));
     }
@@ -202,17 +204,18 @@ private Q_SLOTS:
         QVERIFY(AppSettings::defaults().prettySymbols == false); // padrão: desligado
     }
 
-    // Linguagem personalizada marcada como "compilada": gera o binário em
-    // /tmp/slayer_out e o executa; a interpretada só passa o arquivo à ferramenta.
+    // Linguagem personalizada marcada como "compilada": gera o binário na pasta
+    // privada de saída e o executa; a interpretada só passa o arquivo à ferramenta.
     void customCompiledBuildsAndRuns()
     {
         const QString c = Language::custom(QStringLiteral("X"), {QStringLiteral("c")}, true)
                               .commandFor(QStringLiteral("/d/main.c"), QStringLiteral("gcc"), QString());
-        QVERIFY2(c.contains(QLatin1String("mkdir -p /tmp/slayer_out")), qPrintable(c));
-        QVERIFY2(c.contains(QLatin1String("&& /tmp/slayer_out/")), qPrintable(c)); // executa o binário
+        const QString outDir = QLatin1Char('\'') + Language::outputDir() + QLatin1Char('\'');
+        QVERIFY2(c.contains(QStringLiteral("mkdir -p ") + outDir), qPrintable(c));
+        QVERIFY2(c.contains(QStringLiteral("&& ") + outDir + QLatin1Char('/')), qPrintable(c)); // executa o binário
         const QString i = Language::custom(QStringLiteral("X"), {QStringLiteral("c")}, false)
                               .commandFor(QStringLiteral("/d/main.c"), QStringLiteral("gcc"), QString());
-        QVERIFY2(!i.contains(QLatin1String("slayer_out")), qPrintable(i));
+        QVERIFY2(!i.contains(Language::outputDir()), qPrintable(i));
 
         if (QStandardPaths::findExecutable(QStringLiteral("gcc")).isEmpty())
             return; // integração só com gcc instalado
@@ -238,18 +241,19 @@ private Q_SLOTS:
     {
         const Language c = Language::byId(QStringLiteral("c"));
         QVERIFY(c.isCompiled());
+        const QString out = QLatin1Char('\'') + Language::outputDir() + QLatin1Char('\'');
         QVERIFY(!Language::byId(QStringLiteral("python")).isCompiled());
         // Com execução: aparece o passo final de rodar o binário.
         const QString run = c.commandFor(QStringLiteral("/d/main.c"), QStringLiteral("gcc"), QString(), false, true);
-        QCOMPARE(run.count(QLatin1String("/tmp/slayer_out")), 3); // mkdir, -o e execução
-        // Sem execução: só compila (some o " && /tmp/slayer_out/%b").
+        QCOMPARE(run.count(out), 3); // mkdir, -o e execução
+        // Sem execução: só compila (some o " && {out}/%b").
         const QString no = c.commandFor(QStringLiteral("/d/main.c"), QStringLiteral("gcc"), QString(), false, false);
-        QCOMPARE(no.count(QLatin1String("/tmp/slayer_out")), 2); // mkdir e -o apenas
-        QVERIFY2(no.contains(QLatin1String("-o /tmp/slayer_out/")), qPrintable(no));
+        QCOMPARE(no.count(out), 2); // mkdir e -o apenas
+        QVERIFY2(no.contains(QStringLiteral("-o ") + out + QLatin1Char('/')), qPrintable(no));
         // Vale também para personalizada compilada.
         const Language x = Language::custom(QStringLiteral("X"), {QStringLiteral("x")}, true);
         QCOMPARE(x.commandFor(QStringLiteral("/d/a.x"), QStringLiteral("cc"), QString(), false, false)
-                     .count(QLatin1String("/tmp/slayer_out")), 2);
+                     .count(out), 2);
     }
 
     // Nome exibido personalizável em qualquer linguagem embutida: vazio usa o
@@ -299,6 +303,57 @@ private Q_SLOTS:
         QVERIFY(Language::helloWorldForTool("/usr/bin/python3.13").contains("print"));
         QVERIFY(Language::helloWorldForTool("tclsh").contains("Hello, World!"));
         QCOMPARE(Language::helloWorldForTool("unknowntool"), QStringLiteral("Hello, World!\n"));
+    }
+
+    // Nomes de arquivo não podem injetar comandos: placeholders numa só passada.
+    void fileNamesCannotInjectCommands()
+    {
+        const Language &py = Language::byId(QStringLiteral("python"));
+        QCOMPARE(py.commandFor(QStringLiteral("/d/a%b$(touch X).py"), QStringLiteral("python3"), QString()),
+                 QStringLiteral("python3 'a%b$(touch X).py'"));
+        QCOMPARE(py.commandFor(QStringLiteral("/d/x%d%F.py"), QStringLiteral("python3"), QString()),
+                 QStringLiteral("python3 'x%d%F.py'"));
+    }
+
+    // Vizinhos do %F entram como "./nome": "@x.c" (response file do gcc) e
+    // "-fplugin=…" não viram opções; nomes com caracteres de controle ficam de fora.
+    void siblingNamesAreNotOptions()
+    {
+        QTemporaryDir dir;
+        auto wr = [&](const QString &n, const QByteArray &c) {
+            QFile f(dir.filePath(n));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(c);
+        };
+        wr(QStringLiteral("hello.c"), "int main(void){ return 0; }\n");
+        wr(QStringLiteral("@opts.c"), "");
+        wr(QStringLiteral("-fplugin=x.c"), "");
+        wr(QStringLiteral("ctl") + QChar(0x15) + QStringLiteral(".c"), "");
+        const QString cmd = Language::byId(QStringLiteral("c"))
+                                .commandFor(dir.filePath(QStringLiteral("hello.c")), QStringLiteral("gcc"), QString());
+        QVERIFY2(cmd.contains(QLatin1String("'./@opts.c'")), qPrintable(cmd));
+        QVERIFY2(cmd.contains(QLatin1String("'./-fplugin=x.c'")), qPrintable(cmd));
+        QVERIFY2(!cmd.contains(QChar(0x15)), qPrintable(cmd));
+    }
+
+    void controlCharsDetected()
+    {
+        QVERIFY(Language::hasControlChars(QStringLiteral("a") + QChar(0x15) + QStringLiteral("b")));
+        QVERIFY(Language::hasControlChars(QStringLiteral("tab\there")));
+        QVERIFY(Language::hasControlChars(QString(QChar(0x9b))));
+        QVERIFY(!Language::hasControlChars(QStringLiteral("ação ok.c")));
+    }
+
+    // Saída das compiladas: pasta do usuário, fora do /tmp, sem acesso de outros.
+    void outputDirIsPrivate()
+    {
+        QVERIFY(Language::ensureOutputDir());
+        const QFileInfo fi(Language::outputDir());
+        QVERIFY(fi.isDir());
+        QVERIFY(!Language::outputDir().startsWith(QLatin1String("/tmp/")));
+        const auto others = QFileDevice::ReadGroup | QFileDevice::WriteGroup | QFileDevice::ExeGroup
+                            | QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ExeOther;
+        QVERIFY(!(fi.permissions() & others));
     }
 };
 

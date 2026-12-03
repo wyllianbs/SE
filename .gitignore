@@ -1,4 +1,5 @@
 build/
+build-*/
 obj-*/
 debian/.debhelper/
 debian/slayer-editor/

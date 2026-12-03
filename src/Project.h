@@ -6,6 +6,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <atomic>
+
 /**
  * Padrões no estilo do .gitignore (subconjunto): "#" comenta, "!" nega,
  * "/" no fim casa só pastas, "/" no meio ou no início ancora na raiz;
@@ -91,7 +93,8 @@ public:
     };
     /** Busca o padrão nos arquivos (pula binários e arquivos grandes). Roda em qualquer thread. */
     static QList<Match> search(const QString &root, const QStringList &files, const QString &pattern,
-                               SearchOptions options, int limit, bool *truncated = nullptr);
+                               SearchOptions options, int limit, bool *truncated = nullptr,
+                               const std::atomic_bool *cancel = nullptr);
     static constexpr qint64 kMaxSearchFileSize = 4 * 1024 * 1024;
 
     /** Comandos de compilar/executar detectados pelo arquivo na raiz (CMake, Make, Cargo…). */

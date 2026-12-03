@@ -35,6 +35,7 @@
 #include <unistd.h>
 
 #include "Icons.h"
+#include "Language.h"
 
 TerminalDock::TerminalDock(QMainWindow *mainWindow)
     : QDockWidget(tr("Terminal"), mainWindow)
@@ -660,8 +661,12 @@ QTermWidget *TerminalDock::shellTerminal()
     return newTerminal();
 }
 
-void TerminalDock::runCommand(const QString &command, const QString &workingDir, RunFocus focus)
+bool TerminalDock::runCommand(const QString &command, const QString &workingDir, RunFocus focus)
 {
+    // O comando é DIGITADO no shell: Ctrl+U, Tab, ESC… num nome de arquivo
+    // seriam teclas (apagar a linha e executar outra coisa). Recusa.
+    if (Language::hasControlChars(command) || Language::hasControlChars(workingDir))
+        return false;
     shellTerminal();
     show();
     raise();
@@ -676,6 +681,7 @@ void TerminalDock::runCommand(const QString &command, const QString &workingDir,
         focusTerminal();
     else if (focus == RunFocus::OnInput)
         watchForInput(term);
+    return true;
 }
 
 /**
@@ -769,7 +775,7 @@ void TerminalDock::watchForInput(QTermWidget *term)
  * processo ainda estiver lá (REPLs ignoram Ctrl+C), Ctrl+D. Ctrl+D só é
  * enviado a um processo que não é o shell, que fecharia o terminal.
  */
-void TerminalDock::sendWhenIdle(QTermWidget *term, const QString &line, int attempt)
+void TerminalDock::sendWhenIdle(QTermWidget *term, const QString &line, int attempt, bool freshTab)
 {
     if (!term)
         return;
@@ -778,14 +784,23 @@ void TerminalDock::sendWhenIdle(QTermWidget *term, const QString &line, int atte
     // O terminal pode informar um grupo de primeiro plano que já não existe
     // (ex.: o lançador do debugpy): só conta como ocupado se o processo vive.
     const bool busy = fg > 0 && fg != shell && QFileInfo::exists(QStringLiteral("/proc/%1").arg(fg));
-    if (!busy || attempt >= 6) {
+    if (!busy || (attempt >= 6 && freshTab)) {
         // Ctrl+U limpa o que houver digitado no prompt antes do comando.
         term->sendText(QStringLiteral("\x15") + line);
         return;
     }
+    if (attempt >= 6) {
+        // Continua ocupado (programa que ignora Ctrl+C/Ctrl+D, como vim ou
+        // less): NÃO digita dentro dele — roda numa aba nova.
+        QPointer<QTermWidget> fresh(newTerminal());
+        QTimer::singleShot(300, this, [this, fresh, line]() { sendWhenIdle(fresh, line, 0, true); });
+        return;
+    }
     term->sendText(attempt % 2 == 0 ? QStringLiteral("\x03") : QStringLiteral("\x04"));
     QPointer<QTermWidget> guard(term);
-    QTimer::singleShot(150, this, [this, guard, line, attempt]() { sendWhenIdle(guard, line, attempt + 1); });
+    QTimer::singleShot(150, this, [this, guard, line, attempt, freshTab]() {
+        sendWhenIdle(guard, line, attempt + 1, freshTab);
+    });
 }
 
 void TerminalDock::setTheme(const Theme &theme)

@@ -139,6 +139,7 @@ private:
     QSpinBox *m_previewInterval = nullptr;
     QSpinBox *m_previewDebounce = nullptr;
     QCheckBox *m_previewCoi = nullptr;
+    class QPlainTextEdit *m_previewAllowed = nullptr;
     QCheckBox *m_terminalBlink = nullptr;
     QSlider *m_terminalTransparency = nullptr;
     QComboBox *m_terminalScheme = nullptr;

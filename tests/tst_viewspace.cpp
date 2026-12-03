@@ -172,6 +172,67 @@ private Q_SLOTS:
         editor.resize(240, 300);
         QVERIFY(QTest::qWaitFor([&]() { return editor.viewport()->rect().intersects(editor.cursorRect()); }, 2000));
     }
+
+    // Formatação do servidor que chega depois de o usuário editar: as posições
+    // não valem mais e as edições são descartadas (o done ainda é chamado).
+    void staleFormatEditsAreDiscarded()
+    {
+        Document doc;
+        CodeEditor e(&doc);
+        doc.text()->setPlainText(QStringLiteral("int  x;\n"));
+        std::function<void(QList<CodeEditor::TextEdit>)> pending;
+        e.setFormatProvider([&pending](bool, int, int, int, int, std::function<void(QList<CodeEditor::TextEdit>)> done) {
+            pending = done;
+        });
+        bool finished = false;
+        e.formatDocument([&finished]() { finished = true; });
+        QTextCursor c(doc.text());
+        c.movePosition(QTextCursor::End);
+        c.insertText(QStringLiteral("y")); // o usuário digitou enquanto o servidor formatava
+        QVERIFY(pending);
+        pending({{0, 0, 0, 7, QStringLiteral("int x;")}});
+        QVERIFY(finished);
+        QCOMPARE(doc.text()->toPlainText(), QStringLiteral("int  x;\ny"));
+    }
+
+    // Duas inserções na mesma posição saem na ordem do vetor (regra do LSP).
+    void insertsAtSamePositionKeepServerOrder()
+    {
+        Document doc;
+        CodeEditor e(&doc);
+        doc.text()->setPlainText(QStringLiteral("x"));
+        e.setFormatProvider([](bool, int, int, int, int, std::function<void(QList<CodeEditor::TextEdit>)> done) {
+            done({{0, 0, 0, 0, QStringLiteral("A")}, {0, 0, 0, 0, QStringLiteral("B")}});
+        });
+        e.formatDocument();
+        QCOMPARE(doc.text()->toPlainText(), QStringLiteral("ABx"));
+    }
+
+    // Casamento de chaves: acha o par perto e não varre além do limite.
+    void bracketMatchIsBounded()
+    {
+        Document doc;
+        CodeEditor e(&doc);
+        auto matched = [&e](int pos) {
+            for (const QTextEdit::ExtraSelection &s : e.extraSelections())
+                if (s.cursor.selectionStart() == pos && s.cursor.selectionEnd() == pos + 1)
+                    return true;
+            return false;
+        };
+        auto moveTo = [&e, &doc](int pos) {
+            QTextCursor c(doc.text());
+            c.setPosition(1); // garante cursorPositionChanged
+            e.setTextCursor(c);
+            c.setPosition(pos);
+            e.setTextCursor(c);
+        };
+        doc.text()->setPlainText(QStringLiteral("{ ( ) }"));
+        moveTo(0);
+        QVERIFY(matched(6)); // o "}" do par
+        doc.text()->setPlainText(QStringLiteral("{") + QString(300000, QLatin1Char(' ')) + QStringLiteral("}"));
+        moveTo(0);
+        QVERIFY(!matched(300001)); // além do limite de varredura: não é procurado
+    }
 };
 
 int main(int argc, char **argv)

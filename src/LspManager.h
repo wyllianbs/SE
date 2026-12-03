@@ -85,7 +85,6 @@ public:
 
     /** (Re)associa o documento ao servidor da sua linguagem, ou o solta. */
     void attach(Document *doc);
-    void detach(Document *doc);
     void documentSaved(Document *doc);
 
     using CompletionCallback = std::function<void(const QList<LspCompletion> &)>;

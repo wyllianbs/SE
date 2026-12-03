@@ -3,6 +3,9 @@
 #include <QDockWidget>
 #include <QPointer>
 
+#include <atomic>
+#include <memory>
+
 class Project;
 class QCheckBox;
 class QLabel;
@@ -36,5 +39,6 @@ private:
     QTreeWidget *m_results;
     QLabel *m_status;
     int m_generation = 0;
+    std::shared_ptr<std::atomic_bool> m_cancel; //< liga para interromper a busca em andamento
     bool m_waitingFiles = false;
 };

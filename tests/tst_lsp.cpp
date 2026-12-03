@@ -3,6 +3,7 @@
 #include "../src/LspManager.h"
 
 #include <QApplication>
+#include <QElapsedTimer>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextDocument>
@@ -35,6 +36,21 @@ private Q_SLOTS:
         QCOMPARE(msgs.size(), 2);
         QCOMPARE(msgs[1].value("b").toInt(), 2);
         QVERIFY(buf.startsWith("Content-Length: 20"));
+    }
+
+    // Content-Length enorme (servidor com defeito): antes estourava int e girava
+    // para sempre na thread da interface.
+    void unframeRejectsHugeLength()
+    {
+        QByteArray buf("Content-Length: 2147483647\r\n\r\n{}");
+        QElapsedTimer t;
+        t.start();
+        QVERIFY(LspClient::unframe(buf).isEmpty());
+        QVERIFY(buf.isEmpty());
+        QVERIFY(t.elapsed() < 1000);
+        QByteArray junk(100 * 1024, 'x'); // sem cabeçalho nenhum
+        LspClient::unframe(junk);
+        QVERIFY(junk.isEmpty());
     }
 
     void clangdDiagnosticsAndCompletion()

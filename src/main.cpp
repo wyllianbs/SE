@@ -29,10 +29,13 @@ int main(int argc, char *argv[])
     QCoreApplication::setOrganizationName(QStringLiteral("slayer-editor"));
     QCoreApplication::setApplicationName(QStringLiteral("slayer-editor"));
     const AppSettings settings = AppSettings::load();
+    bool scaleSet = false;
     if (qEnvironmentVariableIsEmpty("QT_SCALE_FACTOR")) {
         const int scale = settings.uiScale;
-        if (scale != 100)
+        if (scale != 100) {
             qputenv("QT_SCALE_FACTOR", QByteArray::number(scale / 100.0));
+            scaleSet = true;
+        }
     }
 
     // Idioma decidido pelo ambiente ANTES do QApplication: o tema de plataforma
@@ -43,6 +46,10 @@ int main(int argc, char *argv[])
         language = systemUiLanguage();
 
     QApplication app(argc, argv);
+    // O Qt já leu a escala ao criar o QApplication; tirá-la do ambiente evita que
+    // shells do terminal, programas executados e servidores LSP a herdem.
+    if (scaleSet)
+        qunsetenv("QT_SCALE_FACTOR");
     QApplication::setApplicationName(QStringLiteral("slayer-editor"));
     QApplication::setApplicationDisplayName(QStringLiteral("Slayer Editor"));
     QApplication::setOrganizationName(QStringLiteral("slayer-editor"));

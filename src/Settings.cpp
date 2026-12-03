@@ -229,6 +229,7 @@ QJsonObject AppSettings::toJson() const
     o[QStringLiteral("previewReloadInterval")] = previewReloadInterval;
     o[QStringLiteral("previewDebounceMs")] = previewDebounceMs;
     o[QStringLiteral("previewCrossOriginIsolation")] = previewCrossOriginIsolation;
+    o[QStringLiteral("previewAllowedDirs")] = QJsonArray::fromStringList(previewAllowedDirs);
 
     QJsonObject langs;
     for (auto it = languages.cbegin(); it != languages.cend(); ++it) {
@@ -343,6 +344,9 @@ AppSettings AppSettings::fromJson(const QJsonObject &o)
     s.previewReloadInterval = qBound(1, num("previewReloadInterval", s.previewReloadInterval), 3600);
     s.previewDebounceMs = qBound(50, num("previewDebounceMs", s.previewDebounceMs), 5000);
     s.previewCrossOriginIsolation = flag("previewCrossOriginIsolation", s.previewCrossOriginIsolation);
+    for (const QJsonValue &v : o.value(QLatin1String("previewAllowedDirs")).toArray())
+        if (!v.toString().trimmed().isEmpty())
+            s.previewAllowedDirs << v.toString().trimmed();
 
     const QJsonObject langs = o.value(QStringLiteral("languages")).toObject();
     for (auto it = langs.begin(); it != langs.end(); ++it) {

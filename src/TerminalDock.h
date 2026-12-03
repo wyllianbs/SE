@@ -25,7 +25,8 @@ public:
     /** Executa um comando no shell, a partir de um diretório. */
     /** Foco ao executar: no terminal já, nunca, ou só quando o programa pedir entrada. */
     enum class RunFocus { Terminal, None, OnInput };
-    void runCommand(const QString &command, const QString &workingDir, RunFocus focus = RunFocus::Terminal);
+    /** false = recusado: caractere de controle no comando ou na pasta (seria digitado como tecla). */
+    bool runCommand(const QString &command, const QString &workingDir, RunFocus focus = RunFocus::Terminal);
     void setTheme(const Theme &theme);
     void setTerminalFont(const QFont &font);
     void moveToArea(Qt::DockWidgetArea area);
@@ -79,7 +80,7 @@ private:
     static constexpr int kGrip = 8; //< largura das bordas de redimensionar (destacado)
     QTermWidget *createTerminal();
     void updateTabBar();
-    void sendWhenIdle(QTermWidget *term, const QString &line, int attempt);
+    void sendWhenIdle(QTermWidget *term, const QString &line, int attempt, bool freshTab = false);
     void watchForInput(QTermWidget *term);
     QTermWidget *shellTerminal();
     QTimer *m_inputWatch = nullptr;

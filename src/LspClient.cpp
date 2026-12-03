@@ -33,25 +33,41 @@ QByteArray LspClient::frame(const QJsonObject &message)
 
 QList<QJsonObject> LspClient::unframe(QByteArray &buffer)
 {
+    // Limites: um servidor com defeito (ou malicioso) não pode travar o editor
+    // (laço infinito com Content-Length enorme) nem esgotar a memória.
+    constexpr qint64 kMaxMessage = 64LL * 1024 * 1024;
+    constexpr qsizetype kMaxHeader = 64 * 1024;
     QList<QJsonObject> out;
     while (true) {
-        const int headerEnd = buffer.indexOf("\r\n\r\n");
-        if (headerEnd < 0)
+        const qsizetype headerEnd = buffer.indexOf("\r\n\r\n");
+        if (headerEnd < 0) {
+            if (buffer.size() > kMaxHeader)
+                buffer.clear(); // lixo sem cabeçalho: descarta
             break;
-        int length = -1;
+        }
+        qint64 length = -1;
         for (const QByteArray &line : buffer.left(headerEnd).split('\n')) {
             const QByteArray l = line.trimmed();
-            if (l.toLower().startsWith("content-length:"))
-                length = l.mid(15).trimmed().toInt();
+            if (l.toLower().startsWith("content-length:")) {
+                bool ok = false;
+                length = l.mid(15).trimmed().toLongLong(&ok);
+                if (!ok)
+                    length = -1;
+            }
         }
         if (length < 0) {
             buffer.remove(0, headerEnd + 4); // cabeçalho inválido: descarta
             continue;
         }
-        if (buffer.size() < headerEnd + 4 + length)
+        if (length > kMaxMessage) {
+            buffer.clear(); // fluxo irrecuperável
             break;
-        const QByteArray body = buffer.mid(headerEnd + 4, length);
-        buffer.remove(0, headerEnd + 4 + length);
+        }
+        const qint64 total = qint64(headerEnd) + 4 + length;
+        if (buffer.size() < total)
+            break;
+        const QByteArray body = buffer.mid(headerEnd + 4, qsizetype(length));
+        buffer.remove(0, qsizetype(total));
         const QJsonDocument doc = QJsonDocument::fromJson(body);
         if (doc.isObject())
             out << doc.object();

@@ -6,6 +6,7 @@
 class Project;
 class QLineEdit;
 class QListWidget;
+class QTimer;
 class QLabel;
 
 /** Quick Open (Ctrl+P): acha um arquivo do projeto pelo nome, com busca aproximada. */
@@ -29,4 +30,5 @@ private:
     QLineEdit *m_input;
     QListWidget *m_list;
     QLabel *m_info;
+    QTimer *m_debounce; //< filtra 80 ms após a última tecla (até 200 mil caminhos)
 };

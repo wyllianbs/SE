@@ -52,6 +52,8 @@ Document::Document(QObject *parent)
             }
         }
         m_lastBlockCount = m_text->blockCount();
+        // Arquivo grande: recalcula as dobras com menos frequência (varre o texto todo).
+        m_foldTimer->setInterval(m_lastBlockCount > 20000 ? 1000 : 200);
         m_foldTimer->start();
     });
     // Sem layout explícito: o QTextDocument cria, sob demanda, o
@@ -302,6 +304,11 @@ void Document::recomputeFolds()
 
 void Document::applyFolding()
 {
+    // Nada dobrado nem escondido: evita percorrer todos os blocos a cada edição.
+    if (m_folded.isEmpty() && !m_hasHiddenBlocks) {
+        Q_EMIT foldingChanged();
+        return;
+    }
     QList<bool> hidden(m_text->blockCount(), false);
     for (const FoldRegion &r : std::as_const(m_regions)) {
         if (!m_folded.contains(r.headerLine))
@@ -310,14 +317,17 @@ void Document::applyFolding()
             hidden[l] = true;
     }
     bool any = false;
+    bool anyHidden = false;
     for (QTextBlock b = m_text->begin(); b.isValid(); b = b.next()) {
         const bool visible = !hidden.value(b.blockNumber());
+        anyHidden = anyHidden || !visible;
         if (b.isVisible() != visible) {
             b.setVisible(visible);
             b.setLineCount(visible ? qMax(1, b.layout()->lineCount()) : 0);
             any = true;
         }
     }
+    m_hasHiddenBlocks = anyHidden;
     if (any)
         m_text->markContentsDirty(0, m_text->characterCount());
     Q_EMIT foldingChanged();
@@ -465,6 +475,22 @@ QString Document::encodingLabel() const
 
 bool Document::load(const QString &path, QString *error, const QString &encoding)
 {
+    const QFileInfo fi(path);
+    // Só arquivos comuns: FIFO travaria a interface esperando um escritor e
+    // /dev/zero leria para sempre.
+    if (!fi.isFile()) {
+        if (error)
+            *error = tr("Not a regular file.");
+        return false;
+    }
+    constexpr qint64 kMaxOpenBytes = 512LL * 1024 * 1024;
+    if (fi.size() > kMaxOpenBytes) {
+        if (error)
+            *error = tr("The file is too large to open (%1 MB; the limit is %2 MB).")
+                         .arg(fi.size() / (1024 * 1024))
+                         .arg(kMaxOpenBytes / (1024 * 1024));
+        return false;
+    }
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
         if (error)

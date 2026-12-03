@@ -374,7 +374,7 @@ QWidget *SettingsDialog::buildEditorPage()
     auto *project = new QVBoxLayout;
     project->addWidget(new QLabel(tr("Hidden files and folders (one pattern per line, .gitignore style)")));
     project->addWidget(m_projectExclude);
-    // Modo desempenho: desliga os recursos caros (padrão desligado).
+    // Modo desempenho: desliga os recursos caros (padrão: automático).
     m_performanceMode = new QComboBox;
     m_performanceMode->addItem(tr("Off"), 0);
     m_performanceMode->addItem(tr("Automatic (large files)"), 1);
@@ -786,10 +786,24 @@ QWidget *SettingsDialog::buildPreviewPage()
     reload->addRow(tr("Debounce delay"), m_previewDebounce);
     reload->addRow(tr("Interval"), m_previewInterval);
 
+    // Pastas que podem virar a raiz do site (o servidor publica a raiz inteira).
+    m_previewAllowed = new QPlainTextEdit;
+    m_previewAllowed->setPlaceholderText(tr("Empty: any folder (the root may go up to /)\n"
+                                            "e.g. ~/www\n/media"));
+    m_previewAllowed->setToolTip(tr("When the page uses absolute paths (/css/…), the preview serves the folder "
+                                    "that contains them — everything inside it is readable by the page's "
+                                    "JavaScript. List folders (one per line, ~/ = home) to keep the root inside "
+                                    "them; pages outside every listed folder are not previewed."));
+    m_previewAllowed->setFixedHeight(90);
+    auto *access = new QVBoxLayout;
+    access->addWidget(new QLabel(tr("Allowed site folders (one per line; empty = no restriction)")));
+    access->addWidget(m_previewAllowed);
+
     auto *layout = new QVBoxLayout;
     layout->setSpacing(14);
     layout->addWidget(card(tr("Server"), server));
     layout->addWidget(card(tr("Live reload"), reload));
+    layout->addWidget(card(tr("Access"), access));
     return makePage(tr("Preview"),
                     tr("Run opens HTML in the browser. Leave the server command empty to use the "
                        "built-in live-preview server (best for static HTML/CSS/JS); set a command "
@@ -824,7 +838,7 @@ QWidget *SettingsDialog::buildLanguagesPage()
     m_langTool->setPlaceholderText(tr("compiler or interpreter"));
     m_langExtensions->setPlaceholderText(tr("e.g. rb, rake"));
     m_langCompiled = new QCheckBox(tr("Compiled — build to a binary (like C/C++)"));
-    m_langCompiled->setToolTip(tr("Compiles to /tmp/slayer_out instead of just passing the file to the tool"));
+    m_langCompiled->setToolTip(tr("Compiles into the private output folder instead of just passing the file to the tool"));
     m_langRunAfter = new QCheckBox(tr("Run after building"));
     m_langRunAfter->setToolTip(tr("Execute the compiled binary after building (off: build only)"));
 
@@ -1043,10 +1057,10 @@ QWidget *SettingsDialog::buildLanguagesPage()
         storeLanguageForm();
         m_entries.append({QString(), tool, true, false, {tool, QString(), ext}, {}});
         sortLanguageEntries(); // mantém a ordem alfabética
-        int row = 0;           // seleciona a linguagem recém-adicionada no seu lugar ordenado
+        int newRow = 0;        // seleciona a linguagem recém-adicionada no seu lugar ordenado
         for (int i = 0; i < m_entries.size(); ++i)
-            if (m_entries[i].custom && m_entries[i].name == tool) { row = i; break; }
-        refreshLanguageList(row);
+            if (m_entries[i].custom && m_entries[i].name == tool) { newRow = i; break; }
+        refreshLanguageList(newRow);
     });
     connect(m_langRemove, &QPushButton::clicked, this, [this]() {
         if (m_currentEntry < 0 || !m_entries[m_currentEntry].custom)
@@ -1067,7 +1081,7 @@ QWidget *SettingsDialog::buildLanguagesPage()
 
     return makePage(tr("Languages"),
                     tr("Languages found on this system. Run (F5) saves the file and runs “tool flags file” in the "
-                       "terminal (C, C++, Rust… are compiled to /tmp/slayer_out first; for C and C++ the sibling "
+                       "terminal (C, C++, Rust… are compiled into a private folder first; for C and C++ the sibling "
                        "source files in the folder without their own main() are compiled together, so multi-file "
                        "programs link without a Makefile). The language server adds diagnostics, completion, go to "
                        "definition and hover; turn all servers off in Settings → Editor."),
@@ -1525,6 +1539,7 @@ void SettingsDialog::setForm(const AppSettings &s)
     m_previewInterval->setValue(s.previewReloadInterval);
     m_previewDebounce->setValue(s.previewDebounceMs);
     m_previewCoi->setChecked(s.previewCrossOriginIsolation);
+    m_previewAllowed->setPlainText(s.previewAllowedDirs.join(QLatin1Char('\n')));
     m_previewInterval->setEnabled(s.previewReload == 2);
     m_previewDebounce->setEnabled(s.previewReload == 1);
     m_terminalTransparencyLabel->setText(s.terminalTransparency == 0 ? tr("Off")
@@ -1638,6 +1653,10 @@ AppSettings SettingsDialog::settings() const
     s.previewReloadInterval = m_previewInterval->value();
     s.previewDebounceMs = m_previewDebounce->value();
     s.previewCrossOriginIsolation = m_previewCoi->isChecked();
+    s.previewAllowedDirs.clear();
+    for (const QString &line : m_previewAllowed->toPlainText().split(QLatin1Char('\n')))
+        if (!line.trimmed().isEmpty())
+            s.previewAllowedDirs << line.trimmed();
     // Preserva opções fora deste formulário.
     s.autoReload = m_detect.autoReload;
     s.formatOnSave = m_detect.formatOnSave;

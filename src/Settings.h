@@ -62,7 +62,7 @@ struct CustomLanguage
     QString tool;
     QString flags;
     QString extensions;
-    bool compiled = false;       //< compila em /tmp/slayer_out (como C/C++); senão só roda o arquivo
+    bool compiled = false;       //< compila na pasta privada {out} (como C/C++); senão só roda o arquivo
     bool runAfterBuild = true;   //< se compilada, executa o binário após compilar
     QString icon;                //< badge: vazio = padrão; "glyph:<chave>" ou caminho de imagem
     bool operator==(const CustomLanguage &o) const
@@ -106,9 +106,9 @@ struct AppSettings
     QStringList projectExclude;  //< padrões no estilo .gitignore escondidos na árvore e na busca; vazio = padrão
     QStringList effectiveProjectExclude() const;
     static QStringList defaultProjectExclude();
-    /** Modo desempenho: 0 = desligado (padrão), 1 = automático (arquivos grandes), 2 = sempre.
+    /** Modo desempenho: 0 = desligado, 1 = automático (arquivos grandes; padrão), 2 = sempre.
      *  Desliga realce, dobramento, minimap, recuo do wrap, guias e destaque de ocorrências. */
-    int performanceMode = 0;
+    int performanceMode = 1;
     int performanceLines = 50000; //< modo automático: arquivos com mais linhas que isto…
     int performanceSizeMB = 5;    //< …ou maiores que isto (MB), ao abrir
     QList<SymbolRule> symbols;   //< regras de exibição; vazio = conjunto padrão
@@ -147,6 +147,9 @@ struct AppSettings
     int previewReloadInterval = 3; //< segundos (modo intervalo)
     int previewDebounceMs = 500;   //< antirrebote do live-reload no modo "a cada mudança"
     bool previewCrossOriginIsolation = true;  //< COOP/COEP (SharedArrayBuffer p/ WASM com threads)
+    /** Pastas onde a raiz do site pode ficar (o preview publica a raiz inteira).
+     *  Vazio = permissivo (padrão): a raiz sobe livremente, até "/". */
+    QStringList previewAllowedDirs;
 
     // Linguagens
     QMap<QString, LanguageConfig> languages; //< id da linguagem embutida → config

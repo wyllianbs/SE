@@ -1,9 +1,7 @@
 #include "CodeEditor.h"
 #include "Icons.h"
 
-#include <QAbstractItemView>
 #include <QAbstractTextDocumentLayout>
-#include <QCompleter>
 #include <QContextMenuEvent>
 #include <QFile>
 #include <QMenu>
@@ -12,7 +10,6 @@
 #include <QSet>
 #include <QUrl>
 #include <QScrollBar>
-#include <QStringListModel>
 #include <QFileInfo>
 #include <QHelpEvent>
 #include <QMouseEvent>
@@ -26,6 +23,8 @@
 #include <QTextDocument>
 #include <QTimer>
 #include <QTextStream>
+
+#include <numeric>
 
 namespace {
 
@@ -69,6 +68,36 @@ private:
 constexpr int kMinimapLineH = 2;     //< altura de cada linha do documento no minimap
 constexpr double kMinimapCharW = 1.0; //< largura de cada caractere no minimap
 
+// Teto da busca pelo par de um delimitador (caracteres examinados): num
+// arquivo enorme, um "{" sem par varreria o documento inteiro a cada tecla.
+constexpr int kMaxBracketScan = 200000;
+
+/** Posição do par do delimitador em pos (self → want) na direção dir (+1/-1),
+ *  ou -1. Percorre bloco a bloco (QTextDocument::characterAt é lento). */
+int findBracketPartner(QTextDocument *d, int pos, QChar self, QChar want, int dir)
+{
+    QTextBlock block = d->findBlock(pos);
+    int i = pos - block.position();
+    int depth = 0;
+    int scanned = 0;
+    while (block.isValid()) {
+        const QString text = block.text();
+        for (; i >= 0 && i < text.size(); i += dir) {
+            const QChar c = text.at(i);
+            if (c == self)
+                ++depth;
+            else if (c == want && --depth == 0)
+                return block.position() + i;
+            if (++scanned > kMaxBracketScan)
+                return -1;
+        }
+        block = dir > 0 ? block.next() : block.previous();
+        if (block.isValid())
+            i = dir > 0 ? 0 : block.length() - 2; // length() inclui o separador do bloco
+    }
+    return -1;
+}
+
 const QHash<QChar, QChar> &pairs()
 {
     static const QHash<QChar, QChar> map{
@@ -84,8 +113,6 @@ CodeEditor::CodeEditor(Document *document, QWidget *parent)
     , m_minimap(new MinimapArea(this))
     , m_doc(document)
     , m_theme(Theme::all().first())
-    , m_completer(new QCompleter(this))
-    , m_completionModel(new QStringListModel(this))
 {
     setDocument(document->text());
     // Recuo do wrap incremental: guarda só a faixa editada desde a última aplicação.
@@ -126,6 +153,7 @@ CodeEditor::CodeEditor(Document *document, QWidget *parent)
         }
     });
     connect(document, &Document::diagnosticsChanged, this, [this]() {
+        rebuildDiagnosticMap();
         updateExtraSelections();
         m_lineNumberArea->update();
     });
@@ -134,13 +162,6 @@ CodeEditor::CodeEditor(Document *document, QWidget *parent)
     connect(this, &QTextEdit::textChanged, this, [this]() { scheduleInlayHints(); });
     setLineWrapMode(QTextEdit::NoWrap);
     setAcceptRichText(false); // colar insere texto puro, não HTML
-    m_completer->setModel(m_completionModel);
-    m_completer->setWidget(this);
-    m_completer->setCompletionMode(QCompleter::PopupCompletion);
-    m_completer->setCaseSensitivity(Qt::CaseInsensitive);
-    m_completer->setModelSorting(QCompleter::UnsortedModel);
-    m_completer->setMaxVisibleItems(10);
-    connect(m_completer, qOverload<const QString &>(&QCompleter::activated), this, &CodeEditor::insertCompletion);
     setFrameShape(QFrame::NoFrame);
 
     // Sem o sinal updateRequest/blockCountChanged do QPlainTextEdit: a área de
@@ -172,7 +193,20 @@ CodeEditor::CodeEditor(Document *document, QWidget *parent)
     });
 
     updateLineNumberAreaWidth();
+    rebuildDiagnosticMap(); // visão nova de um documento que já tem diagnósticos (split)
     highlightCurrentLine();
+}
+
+void CodeEditor::rebuildDiagnosticMap()
+{
+    m_diagSeverity.clear();
+    for (const Diagnostic &d : m_doc->diagnostics()) {
+        const int last = qMin(d.endLine, d.line + 1000); // faixa enorme: limita
+        for (int l = d.line; l <= last; ++l) {
+            if (d.severity < m_diagSeverity.value(l, 99))
+                m_diagSeverity.insert(l, d.severity);
+        }
+    }
 }
 
 void CodeEditor::setLanguage(const Language &language)
@@ -1041,14 +1075,7 @@ void CodeEditor::updateExtraSelections()
         if (bpos >= 0) {
             const int dir = kind(bch);
             const QChar want = partner(bch);
-            const int count = d->characterCount();
-            int depth = 0, mpos = -1;
-            for (int p = bpos; p >= 0 && p < count; p += dir) {
-                const QChar c = d->characterAt(p);
-                if (c == bch)
-                    ++depth;
-                else if (c == want && --depth == 0) { mpos = p; break; }
-            }
+            const int mpos = findBracketPartner(d, bpos, bch, want, dir);
             if (mpos >= 0) {
                 const QColor bg = m_theme.matchHighlight;
                 for (int p : {bpos, mpos}) {
@@ -1069,7 +1096,7 @@ void CodeEditor::updateExtraSelections()
 
     // Realce do par de tags em HTML/XML: com o cursor dentro de <div …> (ou de
     // </div>), destaca o nome desta tag e o da tag correspondente (aninhamento).
-    if (language().id == QLatin1String("html") || language().id == QLatin1String("xml")) {
+    if (!m_perfActive && (language().id == QLatin1String("html") || language().id == QLatin1String("xml"))) {
         struct TagInfo { bool valid = false; bool close = false; bool self = false;
                          QString name; int nameStart = 0; int nameLen = 0; };
         const QString text = plainTextCached();
@@ -1113,6 +1140,8 @@ void CodeEditor::updateExtraSelections()
                 if (!cur.close) { // abertura → procura o fechamento adiante
                     int depth = 1;
                     for (int i = gt + 1; (i = text.indexOf(QLatin1Char('<'), i)) >= 0; ) {
+                        if (i - gt > kMaxBracketScan)
+                            break; // par distante demais: não procura (arquivo enorme)
                         const int j = text.indexOf(QLatin1Char('>'), i);
                         if (j < 0)
                             break;
@@ -1130,7 +1159,7 @@ void CodeEditor::updateExtraSelections()
                     // o laço reiniciar no fim e nunca terminar.
                     for (int i = lt; i > 0; ) {
                         i = text.lastIndexOf(QLatin1Char('<'), i - 1);
-                        if (i < 0)
+                        if (i < 0 || lt - i > kMaxBracketScan)
                             break;
                         const int j = text.indexOf(QLatin1Char('>'), i);
                         if (j >= 0 && j < lt) {
@@ -1298,10 +1327,10 @@ void CodeEditor::lineNumberAreaPaintEvent(QPaintEvent *event)
             if (number == execLine)
                 painter.drawPixmap(1, top + (h - arrow.height() / arrow.devicePixelRatio()) / 2, arrow);
             if (m_lineNumbers) {
-                const QList<Diagnostic> here = m_doc->diagnosticsAt(number);
+                const int severity = m_diagSeverity.value(number, 0);
                 QColor pen = number == currentBlock ? m_theme.primary : m_theme.textSecondary;
-                if (!here.isEmpty())
-                    pen = severityColor(here.first().severity);
+                if (severity > 0)
+                    pen = severityColor(severity);
                 painter.setPen(pen);
                 painter.drawText(0, top, numbersRight, fontMetrics().height(), Qt::AlignRight,
                                  QString::number(number + 1));
@@ -1689,8 +1718,10 @@ void CodeEditor::formatDocument(std::function<void()> done)
         return;
     }
     QPointer<CodeEditor> self(this);
-    m_formatProvider(false, 0, 0, 0, 0, [self, done](QList<TextEdit> edits) {
-        if (self)
+    const int revision = document()->revision();
+    m_formatProvider(false, 0, 0, 0, 0, [self, done, revision](QList<TextEdit> edits) {
+        // O texto mudou enquanto o servidor formatava: as posições não valem mais.
+        if (self && self->document()->revision() == revision)
             self->applyTextEdits(edits);
         if (done)
             done();
@@ -1713,8 +1744,11 @@ void CodeEditor::formatSelection()
     const int sLine = a.blockNumber(), sCol = a.positionInBlock();
     const int eLine = b.blockNumber(), eCol = b.positionInBlock();
     QPointer<CodeEditor> self(this);
-    m_formatProvider(true, sLine, sCol, eLine, eCol,
-                     [self](QList<TextEdit> edits) { if (self) self->applyTextEdits(edits); });
+    const int revision = document()->revision();
+    m_formatProvider(true, sLine, sCol, eLine, eCol, [self, revision](QList<TextEdit> edits) {
+        if (self && self->document()->revision() == revision) // texto alterado no meio: descarta
+            self->applyTextEdits(edits);
+    });
 }
 
 void CodeEditor::applyTextEdits(const QList<TextEdit> &edits)
@@ -1722,14 +1756,24 @@ void CodeEditor::applyTextEdits(const QList<TextEdit> &edits)
     if (edits.isEmpty())
         return;
     // Aplica do fim para o início: assim as posições anteriores continuam válidas
-    // mesmo quando o texto inserido tem comprimento diferente do substituído.
-    QList<TextEdit> sorted = edits;
-    std::sort(sorted.begin(), sorted.end(), [](const TextEdit &x, const TextEdit &y) {
-        return x.startLine != y.startLine ? x.startLine > y.startLine : x.startColumn > y.startColumn;
+    // mesmo quando o texto inserido tem comprimento diferente do substituído. Na
+    // mesma posição, o último do vetor primeiro: os textos ficam na ordem pedida
+    // pelo servidor (como manda o LSP).
+    QList<int> order(edits.size());
+    std::iota(order.begin(), order.end(), 0);
+    std::sort(order.begin(), order.end(), [&edits](int a, int b) {
+        const TextEdit &x = edits[a];
+        const TextEdit &y = edits[b];
+        if (x.startLine != y.startLine)
+            return x.startLine > y.startLine;
+        if (x.startColumn != y.startColumn)
+            return x.startColumn > y.startColumn;
+        return a > b;
     });
     QTextCursor cur(document());
     cur.beginEditBlock();
-    for (const TextEdit &e : std::as_const(sorted)) {
+    for (int i : std::as_const(order)) {
+        const TextEdit &e = edits[i];
         const QTextBlock sb = document()->findBlockByNumber(e.startLine);
         if (!sb.isValid())
             continue;
@@ -1915,11 +1959,22 @@ void CodeEditor::updateCompletion(bool fromTrigger)
         };
         for (const QString &k : language().keywords) consider(k);
         for (const QString &t : language().types) consider(t);
-        static const QRegularExpression wordRe(QStringLiteral("[A-Za-z_][A-Za-z0-9_]{2,}"));
-        auto it = wordRe.globalMatch(plainTextCached());
-        int scanned = 0;
-        while (it.hasNext() && scanned++ < 20000)
-            consider(it.next().captured());
+        // Palavras do arquivo só perto do cursor (±2000 linhas) e fora do modo
+        // desempenho: copiar e varrer o texto inteiro a cada tecla travava.
+        if (!m_perfActive) {
+            static const QRegularExpression wordRe(QStringLiteral("[A-Za-z_][A-Za-z0-9_]{2,}"));
+            constexpr int kWindow = 2000;
+            const int cur = textCursor().blockNumber();
+            QTextBlock b = document()->findBlockByNumber(qMax(0, cur - kWindow));
+            const QTextBlock stop =
+                document()->findBlockByNumber(qMin(document()->blockCount() - 1, cur + kWindow)).next();
+            int scanned = 0;
+            for (; b.isValid() && b != stop && scanned < 20000; b = b.next()) {
+                auto it = wordRe.globalMatch(b.text());
+                while (it.hasNext() && scanned++ < 20000)
+                    consider(it.next().captured());
+            }
+        }
     }
     showCompletions(prefix, words, {});
 
@@ -2023,16 +2078,6 @@ void CodeEditor::paintGhostText(QPainter &p)
     // Alinha pela linha de base do texto da linha atual.
     const QFontMetrics fm(font());
     p.drawText(r.left(), r.top() + fm.ascent(), m_ghostText);
-}
-
-void CodeEditor::insertCompletion(const QString &label)
-{
-    const QString word = m_insertFor.value(label, label);
-    const QString prefix = wordUnderCursor();
-    QTextCursor c = textCursor();
-    c.movePosition(QTextCursor::Left, QTextCursor::KeepAnchor, prefix.length());
-    c.insertText(word);
-    setTextCursor(c);
 }
 
 /** Marcador "⋯" no fim das linhas cujo bloco está dobrado. */

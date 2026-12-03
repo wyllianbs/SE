@@ -62,7 +62,7 @@ The code in every screenshot describes the editor itself.
 
 The prebuilt packages below target **Debian 13 (trixie)** and newer (and recent
 Ubuntu releases), and need the **Qt 6 (6.8+)** they were built against. Pick one
-of the options below. (Building from source needs only **Qt 6 ≥ 6.4** — see
+of the options below. (Building from source needs only **Qt 6 ≥ 6.7** — see
 [Build from source](#build-from-source).)
 
 #### Option 1 — APT repository via `extrepo` (recommended)
@@ -127,7 +127,7 @@ and detected automatically when present (`clangd`, `pylsp`, `gdb`, `debugpy`, �
 
 ## Build from source
 
-Requires **Qt 6 ≥ 6.4**. Build dependencies:
+Requires **Qt 6 ≥ 6.7**. Build dependencies:
 
 ```bash
 sudo apt install cmake qt6-base-dev libqtermwidget-dev qt6-l10n-tools libutf8proc-dev

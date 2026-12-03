@@ -4,7 +4,7 @@ Priority: optional
 Maintainer: Wyllian Bezerra da Silva <wyllianbs@gmail.com>
 Build-Depends: debhelper-compat (= 13),
  cmake,
- qt6-base-dev,
+ qt6-base-dev (>= 6.7),
  libqtermwidget-dev,
  qt6-l10n-tools,
  libutf8proc-dev

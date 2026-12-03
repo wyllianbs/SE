@@ -5,6 +5,8 @@
 #include <QFileInfo>
 #include <QHostAddress>
 #include <QPointer>
+#include <QRegularExpression>
+#include <QSet>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTimer>
@@ -151,6 +153,17 @@ void PreviewServer::onNewConnection()
 {
     while (m_server && m_server->hasPendingConnections()) {
         QTcpSocket *sock = m_server->nextPendingConnection();
+        // Limite de conexões abertas: um cliente não esgota os descritores do editor.
+        if (m_buffers.size() >= 128) {
+            sock->abort();
+            sock->deleteLater();
+            continue;
+        }
+        // Requisição que não chega inteira em 10 s: fecha (conexão "pendurada").
+        QTimer::singleShot(10000, sock, [sock]() {
+            if (!sock->property("served").toBool())
+                sock->abort();
+        });
         m_buffers.insert(sock, QByteArray());
         connect(sock, &QTcpSocket::readyRead, this, [this, sock]() {
             QByteArray &buf = m_buffers[sock];
@@ -171,6 +184,7 @@ void PreviewServer::onNewConnection()
 
 void PreviewServer::serve(QTcpSocket *sock, const QByteArray &request)
 {
+    sock->setProperty("served", true);
     const int eol = request.indexOf("\r\n");
     const QByteArray requestLine = request.left(eol < 0 ? request.size() : eol);
     const QList<QByteArray> parts = requestLine.split(' ');
@@ -178,13 +192,30 @@ void PreviewServer::serve(QTcpSocket *sock, const QByteArray &request)
         writeResponse(sock, 405, "Method Not Allowed", "text/plain", "Only GET\n");
         return;
     }
+    // Só aceita os nomes deste servidor no Host: bloqueia DNS rebinding (um
+    // site que aponta o próprio domínio para 127.0.0.1 leria os arquivos).
+    if (!hostAllowed(request)) {
+        writeResponse(sock, 403, "Forbidden", "text/plain", "Invalid Host header\n");
+        return;
+    }
     QByteArray target = parts.at(1);
     const int q = target.indexOf('?');
     if (q >= 0)
         target = target.left(q);
     QString path = QUrl::fromPercentEncoding(target);
+    // Pastas e arquivos ocultos (.git, .env, .ssh…) nunca são servidos (nem pelo proxy).
+    for (const QString &seg : path.split(QLatin1Char('/'), Qt::SkipEmptyParts)) {
+        if (seg.startsWith(QLatin1Char('.')) && seg != QLatin1String(".well-known")) {
+            writeResponse(sock, 403, "Forbidden", "text/plain", "Forbidden\n");
+            return;
+        }
+    }
 
     if (path == QLatin1String("/__slayer_live_sse__")) {
+        if (m_sseClients.size() >= 32) {
+            writeResponse(sock, 503, "Service Unavailable", "text/plain", "Too many live-reload clients\n");
+            return;
+        }
         // Mantém a conexão aberta para Server-Sent Events; sem polling.
         const QByteArray headers =
             "HTTP/1.1 200 OK\r\n"
@@ -216,12 +247,27 @@ void PreviewServer::serve(QTcpSocket *sock, const QByteArray &request)
         writeResponse(sock, 403, "Forbidden", "text/plain", "Forbidden\n");
         return;
     }
+    // Symlink dentro da raiz apontando para fora dela (ex.: link → $HOME): recusa.
+    const QString realFile = QFileInfo(abs).canonicalFilePath(); // vazio se não existe
+    if (!realFile.isEmpty()) {
+        const QString realRoot = QDir(m_root).canonicalPath();
+        const QString realRootSlash = realRoot.endsWith(QLatin1Char('/')) ? realRoot : realRoot + QLatin1Char('/');
+        if (!realFile.startsWith(realRootSlash)) {
+            writeResponse(sock, 403, "Forbidden", "text/plain", "Forbidden\n");
+            return;
+        }
+    }
     QByteArray body;
     bool have = m_provider && m_provider(abs, body); // conteúdo ao vivo do editor
     if (!have) {
         QFile file(abs);
         if (!QFileInfo(abs).isFile() || !file.open(QIODevice::ReadOnly)) {
             writeResponse(sock, 404, "Not Found", "text/plain", "Not Found\n");
+            return;
+        }
+        // Lido inteiro na thread da interface: arquivos enormes são recusados.
+        if (file.size() > 256LL * 1024 * 1024) {
+            writeResponse(sock, 413, "Payload Too Large", "text/plain", "File too large\n");
             return;
         }
         body = file.readAll();
@@ -290,19 +336,31 @@ void PreviewServer::proxyTo(QTcpSocket *client, const QByteArray &request)
             if (resp->isEmpty())
                 writeResponse(clientPtr, 504, "Gateway Timeout", "text/plain", "Preview backend timed out\n");
             else
-                clientPtr->disconnectFromHost();
+                finishProxyResponse(clientPtr, *resp); // entrega o que chegou
         }
         cleanup();
     });
     connect(back, &QTcpSocket::connected, this, [back, request]() {
-        // Força "Connection: close" para saber quando a resposta termina.
-        QByteArray req = request;
-        const int he = req.indexOf("\r\n\r\n");
-        if (he >= 0)
-            req.insert(he, "\r\nConnection: close");
-        else
-            req += "\r\nConnection: close\r\n\r\n";
-        back->write(req);
+        // Cabeçalhos hop-by-hop do navegador saem; "Connection: close" marca o fim
+        // da resposta e, sem Accept-Encoding, o HTML chega sem gzip (o script de
+        // live-reload é injetado no texto).
+        const int he = request.indexOf("\r\n\r\n");
+        const QList<QByteArray> lines = (he >= 0 ? request.left(he) : request).split('\n');
+        QByteArray out;
+        for (int i = 0; i < lines.size(); ++i) {
+            QByteArray l = lines.at(i);
+            if (l.endsWith('\r'))
+                l.chop(1);
+            const QByteArray low = l.toLower();
+            if (i > 0 && (low.startsWith("connection:") || low.startsWith("keep-alive:")
+                          || low.startsWith("proxy-connection:") || low.startsWith("accept-encoding:")
+                          || low.startsWith("upgrade:")))
+                continue;
+            if (!l.isEmpty())
+                out += l + "\r\n";
+        }
+        out += "Connection: close\r\n\r\n";
+        back->write(out);
     });
     connect(back, &QTcpSocket::readyRead, this, [back, resp, timer]() {
         *resp += back->readAll();
@@ -385,4 +443,83 @@ QByteArray PreviewServer::injectReload(const QByteArray &html) const
     else
         out += script;
     return out;
+}
+
+bool PreviewServer::hostAllowed(const QByteArray &request) const
+{
+    // Ligado em todas as interfaces (0.0.0.0 / ::): o usuário escolheu expor na rede.
+    const QHostAddress bound(m_host);
+    if (bound == QHostAddress(QHostAddress::AnyIPv4) || bound == QHostAddress(QHostAddress::AnyIPv6))
+        return true;
+    const int end = request.indexOf("\r\n\r\n");
+    const QList<QByteArray> lines = request.left(end < 0 ? request.size() : end).split('\n');
+    QByteArray host;
+    for (int i = 1; i < lines.size(); ++i) {
+        const QByteArray l = lines.at(i).trimmed();
+        if (l.toLower().startsWith("host:")) {
+            host = l.mid(5).trimmed().toLower();
+            break;
+        }
+    }
+    if (host.isEmpty())
+        return false;
+    const QByteArray port = ':' + QByteArray::number(m_port);
+    const QByteArray mine = m_host.toLower().toUtf8();
+    for (const QByteArray &name : {QByteArray("127.0.0.1"), QByteArray("localhost"), QByteArray("[::1]"), mine,
+                                   QByteArray('[' + mine + ']')}) {
+        if (host == name || host == name + port)
+            return true;
+    }
+    return false;
+}
+
+QString PreviewServer::siteRoot(const QString &filePath, const QString &html, const QStringList &allowedDirs)
+{
+    // Caminho canônico (symlinks resolvidos); se não existir, o absoluto.
+    const auto canon = [](const QString &dir) {
+        const QString c = QDir(dir).canonicalPath();
+        return c.isEmpty() ? QDir(dir).absolutePath() : c;
+    };
+    QStringList tops; // pastas permitidas, canônicas (vazio = permissivo)
+    for (const QString &d : allowedDirs) {
+        QString c = canon(QDir::cleanPath(d.startsWith(QLatin1String("~/")) ? QDir::homePath() + d.mid(1) : d));
+        if (c.endsWith(QLatin1Char('/')) && c.size() > 1)
+            c.chop(1);
+        tops << c;
+    }
+    const auto inside = [&tops](const QString &c) {
+        for (const QString &t : tops)
+            if (c == t || t == QLatin1String("/") || c.startsWith(t + QLatin1Char('/')))
+                return true;
+        return false;
+    };
+    const bool restricted = !tops.isEmpty();
+
+    const QString fileDir = QFileInfo(filePath).absolutePath();
+    if (restricted && !inside(canon(fileDir)))
+        return QString(); // a própria página está fora das pastas permitidas
+    QString root = fileDir;
+    static const QRegularExpression re(QStringLiteral("(?:href|src)\\s*=\\s*[\"']/([^/\"'?#]+)"));
+    QSet<QString> segs;
+    for (auto it = re.globalMatch(html); it.hasNext();)
+        segs.insert(it.next().captured(1));
+    if (!segs.isEmpty()) {
+        QDir d(fileDir);
+        int bestCount = 0;
+        for (int up = 0; up <= 8; ++up) {
+            if (restricted && !inside(canon(d.absolutePath())))
+                break; // não sobe além das pastas permitidas
+            int count = 0;
+            for (const QString &seg : std::as_const(segs))
+                if (d.exists(seg))
+                    ++count;
+            if (count > bestCount) {
+                bestCount = count;
+                root = d.absolutePath();
+            }
+            if (!d.cdUp())
+                break;
+        }
+    }
+    return root;
 }

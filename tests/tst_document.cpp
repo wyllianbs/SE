@@ -8,6 +8,8 @@
 #include <QTextCursor>
 #include <QTextDocument>
 
+#include <sys/stat.h>
+
 class TestDocument : public QObject
 {
     Q_OBJECT
@@ -29,6 +31,19 @@ class TestDocument : public QObject
     }
 
 private Q_SLOTS:
+    // FIFO e pasta não são abertos (a FIFO travava a interface esperando um escritor).
+    void loadRejectsSpecialFiles()
+    {
+        QTemporaryDir tmp;
+        const QString fifo = tmp.filePath(QStringLiteral("pipe"));
+        QCOMPARE(::mkfifo(QFile::encodeName(fifo).constData(), 0600), 0);
+        Document doc;
+        QString err;
+        QVERIFY(!doc.load(fifo, &err));
+        QVERIFY(!err.isEmpty());
+        QVERIFY(!doc.load(tmp.path(), &err)); // pasta
+    }
+
     void keepsLineEndings()
     {
         // CRLF (Windows) volta como CRLF ao salvar; LF continua LF.

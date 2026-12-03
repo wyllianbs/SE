@@ -18,10 +18,9 @@ public:
     explicit FindBar(QWidget *parent = nullptr);
 
     void setEditor(QTextEdit *editor) { m_editor = editor; }
+    /** Abre a barra (ou, se já aberta, só devolve o foco ao campo de busca).
+     *  Não alterna: fecha só com Esc ou com o botão ✕. */
     void activate(bool replace);
-    // Alterna a barra: fecha se já estiver visível, senão abre (como o ícone
-    // da lupa no VS Code). Usada pela ação Localizar.
-    void toggle(bool replace);
     /** Recolore os ícones das setas conforme o tema; `accent` destaca o aviso de
      *  "a busca deu a volta" no status. */
     void setIconColor(const QColor &color, const QColor &accent = QColor());

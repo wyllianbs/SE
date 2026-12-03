@@ -83,9 +83,15 @@ void DebugSession::compileAsync(const QString &filePath, const QString &id, cons
     // rustc já gera sem otimização por padrão; -g basta. gcc/g++ precisam de -O0.
     const QStringList debugFlags = rust ? QStringList{QStringLiteral("-g")}
                                          : QStringList{QStringLiteral("-g"), QStringLiteral("-O0")};
-    const QString outDir = QStringLiteral("/tmp/slayer_out");
-    QDir().mkpath(outDir);
-    const QString binary = outDir + QLatin1Char('/') + QFileInfo(filePath).completeBaseName() + QStringLiteral("-debug");
+    // Pasta privada do usuário (não /tmp: outro usuário poderia trocar o binário).
+    QString dirError;
+    if (!Language::ensureOutputDir(&dirError)) {
+        setState(State::Idle);
+        Q_EMIT error(dirError);
+        return;
+    }
+    const QString binary = Language::outputDir() + QLatin1Char('/') + QFileInfo(filePath).completeBaseName()
+                           + QStringLiteral("-debug");
 
     auto *cc = new QProcess(this);
     m_compiler = cc;
@@ -116,7 +122,9 @@ void DebugSession::compileAsync(const QString &filePath, const QString &id, cons
         done(binary);
     });
     Q_EMIT status(tr("Compiling %1 with -g…").arg(QFileInfo(filePath).fileName()));
-    cc->start(cfg.tool, before + debugFlags + QStringList{filePath, "-o", binary} + after);
+    // A ferramenta pode trazer argumentos ("ccache gcc"): programa + args.
+    const QStringList toolCmd = QProcess::splitCommand(cfg.tool);
+    cc->start(toolCmd.value(0), toolCmd.mid(1) + before + debugFlags + QStringList{filePath, "-o", binary} + after);
 }
 
 void DebugSession::start(const QString &filePath, const QString &id, const AppSettings &settings,
@@ -131,8 +139,12 @@ void DebugSession::start(const QString &filePath, const QString &id, const AppSe
 
     if (id == QLatin1String("python")) {
         const QString python = settings.languageConfig(id).tool;
+        // A ferramenta pode trazer argumentos ("python3 -X dev"): programa + args.
+        QStringList pyCmd = QProcess::splitCommand(python);
+        if (pyCmd.isEmpty())
+            pyCmd = {QStringLiteral("python3")};
         QProcess probe;
-        probe.start(python, {"-c", "import debugpy"});
+        probe.start(pyCmd.first(), pyCmd.mid(1) + QStringList{"-c", "import debugpy"});
         probe.waitForFinished(5000);
         if (probe.exitStatus() != QProcess::NormalExit || probe.exitCode() != 0) {
             Q_EMIT error(tr("debugpy is not installed for %1.\n\nInstall it with:\nsudo apt install python3-debugpy")
@@ -140,10 +152,10 @@ void DebugSession::start(const QString &filePath, const QString &id, const AppSe
             return;
         }
         const QJsonObject launch{{"name", "Slayer Editor"}, {"type", "python"}, {"request", "launch"},
-                                 {"program", filePath}, {"cwd", m_workingDir}, {"python", QJsonArray{python}},
+                                 {"program", filePath}, {"cwd", m_workingDir}, {"python", QJsonArray::fromStringList(pyCmd)},
                                  {"console", "integratedTerminal"}, {"justMyCode", true}};
         setState(State::Starting);
-        launchAdapter(python, {"-m", "debugpy.adapter"}, launch);
+        launchAdapter(pyCmd.first(), pyCmd.mid(1) + QStringList{"-m", "debugpy.adapter"}, launch);
         return;
     }
 
@@ -189,7 +201,8 @@ void DebugSession::launchAdapter(const QString &program, const QStringList &args
         for (const QJsonValue &v : a.value("args").toArray())
             parts << shellQuote(v.toString());
         const QString cwd = a.value("cwd").toString(m_workingDir);
-        m_terminal->runCommand(parts.join(QLatin1Char(' ')), cwd);
+        if (!m_terminal->runCommand(parts.join(QLatin1Char(' ')), cwd))
+            Q_EMIT error(tr("The program path contains control characters; rename it to debug."));
         return QJsonObject{};
     });
     if (!m_dap->start(program, args, m_workingDir)) {
@@ -213,11 +226,11 @@ void DebugSession::launchAdapter(const QString &program, const QStringList &args
             return;
         }
         // A resposta do launch só chega depois do configurationDone.
-        m_dap->request("launch", launch, [this, dap](bool ok, const QJsonObject &, const QString &msg) {
+        m_dap->request("launch", launch, [this, dap](bool launched, const QJsonObject &, const QString &launchMsg) {
             if (!dap || dap != m_dap)
                 return;
-            if (!ok) {
-                Q_EMIT error(tr("Could not launch the program: %1").arg(msg));
+            if (!launched) {
+                Q_EMIT error(tr("Could not launch the program: %1").arg(launchMsg));
                 stop();
             }
         });

@@ -75,6 +75,8 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include <memory>
+
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , m_findBar(new FindBar(this))
@@ -240,13 +242,18 @@ MainWindow::MainWindow(QWidget *parent)
     });
     restoreSession();
     updateEmptyState();
+#ifdef SLAYER_DEBUG_HOOKS
     // Depuração: renderiza a janela (e opcionalmente uma página das configurações) em PNG e sai.
+    // Só em builds de desenvolvimento (-DSLAYER_DEBUG_HOOKS=ON); o pacote Debian não os tem.
     if (qEnvironmentVariableIsSet("SLAYER_DEBUG_GRAB")) {
         QTimer::singleShot(qEnvironmentVariableIntValue("SLAYER_DEBUG_DELAY") + 900, this, [this]() {
             const QString out = qEnvironmentVariable("SLAYER_DEBUG_GRAB");
             // SLAYER_DEBUG_MENU: abre o menu do topo com esse índice e o captura.
             if (qEnvironmentVariableIsSet("SLAYER_DEBUG_MENU")) {
-                QMenu *m = menuBar()->actions().value(qEnvironmentVariableIntValue("SLAYER_DEBUG_MENU"))->menu();
+                QAction *top = menuBar()->actions().value(qEnvironmentVariableIntValue("SLAYER_DEBUG_MENU"));
+                QMenu *m = top ? top->menu() : nullptr;
+                if (!m)
+                    return;
                 m->popup(mapToGlobal(QPoint(40, 40)));
                 QTimer::singleShot(300, this, [m, out]() {
                     m->grab().save(out);
@@ -275,7 +282,10 @@ MainWindow::MainWindow(QWidget *parent)
             if (qEnvironmentVariableIsSet("SLAYER_DEBUG_HELP")) {
                 showHelp();
                 auto *help = findChild<HelpDialog *>();
-                help->findChild<QLineEdit *>()->setText(qEnvironmentVariable("SLAYER_DEBUG_HELP"));
+                if (!help)
+                    return;
+                if (auto *edit = help->findChild<QLineEdit *>())
+                    edit->setText(qEnvironmentVariable("SLAYER_DEBUG_HELP"));
                 QTimer::singleShot(300, this, [help, out]() {
                     help->grab().save(out);
                     qApp->exit(0);
@@ -358,6 +368,7 @@ MainWindow::MainWindow(QWidget *parent)
             });
         });
     }
+#endif
 }
 
 MainWindow::~MainWindow()
@@ -447,7 +458,8 @@ void MainWindow::createActions()
         if (auto *e = currentEditor()) e->selectAll();
     }, Icons::SelectAll);
     edit->addSeparator();
-    QAction *findA = add(edit, tr("&Find…"), QKeySequence::Find, [this]() { m_findBar->toggle(false); }, Icons::Search);
+    // Como na maioria dos editores: Ctrl+F sempre abre (ou foca) a barra; fecha com Esc ou ✕.
+    QAction *findA = add(edit, tr("&Find…"), QKeySequence::Find, [this]() { m_findBar->activate(false); }, Icons::Search);
     m_projectActions << reg(QStringLiteral("findInProject"),
                             add(edit, tr("Find in &Project…"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F),
                                 [this]() { findInProject(); }));
@@ -503,12 +515,12 @@ void MainWindow::createActions()
         m_terminal->show();
         m_terminal->newTerminal();
     }, Icons::Add));
-    QMenu *pos = view->addMenu(tr("Terminal &Position"));
+    QMenu *posMenu = view->addMenu(tr("Terminal &Position"));
     const QList<QPair<QString, QString>> positions{
         {tr("Left"), "left"}, {tr("Top"), "top"}, {tr("Right"), "right"}, {tr("Bottom"), "bottom"}};
     for (const auto &[label, key] : positions) {
         const QString k = key;
-        connect(pos->addAction(label), &QAction::triggered, this,
+        connect(posMenu->addAction(label), &QAction::triggered, this,
                 [this, k]() { m_terminal->moveToArea(TerminalDock::areaFromKey(k)); });
     }
     view->addSeparator();
@@ -1387,6 +1399,22 @@ void MainWindow::openFile(const QString &path)
         return;
     }
 
+    // Arquivo enorme ou binário: confirma antes (o editor ficaria lento).
+    if (const QFileInfo fi(abs); fi.isFile()) {
+        QFile probe(abs);
+        const bool binary = probe.open(QIODevice::ReadOnly) && probe.read(8192).contains('\0');
+        const bool large = fi.size() > 64LL * 1024 * 1024;
+        if ((binary || large)
+            && QMessageBox::question(this, tr("Open File"),
+                                     binary ? tr("“%1” looks like a binary file. Open it as text anyway?")
+                                                  .arg(fi.fileName())
+                                            : tr("“%1” is large (%2 MB) and may make the editor slow. Open it anyway?")
+                                                  .arg(fi.fileName())
+                                                  .arg(fi.size() / (1024 * 1024)))
+                   != QMessageBox::Yes)
+            return;
+    }
+
     // Reaproveita a aba "Sem título" vazia.
     CodeEditor *editor = currentEditor();
     if (!editor || !editor->doc()->isUntitledAndEmpty() || editorsFor(editor->doc()).size() > 1)
@@ -1528,11 +1556,18 @@ bool MainWindow::formatBeforeSave(CodeEditor *editor, std::function<void()> writ
     m_formatSaving.insert(editor);
     CodeEditor *raw = editor;
     QPointer<CodeEditor> alive(editor);
-    editor->formatDocument([this, alive, raw, write]() {
+    auto finished = std::make_shared<bool>(false);
+    auto finish = [this, alive, raw, write, finished]() {
+        if (*finished)
+            return; // resposta tardia (depois do timeout): já gravado
+        *finished = true;
         if (alive && write)
             write();
         m_formatSaving.remove(raw); // só depois de gravar, para não reformatar
-    });
+    };
+    editor->formatDocument(finish);
+    // Servidor lento ou travado: grava sem formatar em vez de não gravar.
+    QTimer::singleShot(3000, this, finish);
     return true;
 }
 
@@ -2093,7 +2128,10 @@ void MainWindow::showDiskDifference(Document *doc)
     QTemporaryFile mine(QDir::tempPath() + QStringLiteral("/slayer-XXXXXX"));
     if (!mine.open())
         return;
-    mine.write(doc->diskText().toUtf8());
+    // Na codificação do arquivo: senão toda linha acentuada pareceria diferente.
+    QStringEncoder encoder(doc->encoding().toLatin1().constData());
+    const QString mineText = doc->diskText();
+    mine.write(encoder.isValid() ? QByteArray(encoder.encode(mineText)) : mineText.toUtf8());
     mine.flush();
     QProcess diff;
     diff.start(QStringLiteral("diff"), {"-u", "--label", tr("in the editor"), "--label", tr("on disk"),
@@ -2135,6 +2173,21 @@ void MainWindow::showDiskDifference(Document *doc)
 
 /** Branch atual lendo .git/HEAD (sem executar o git). Vazio fora de repositório. */
 QString MainWindow::gitBranchFor(const QString &filePath) const
+{
+    // updateStatus() roda a cada movimento do cursor: sem cache, cada tecla subiria
+    // as pastas lendo .git/HEAD (lento em home via NFS).
+    if (filePath.isEmpty())
+        return QString();
+    const QString key = QFileInfo(filePath).absolutePath();
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (const auto it = m_branchCache.constFind(key); it != m_branchCache.cend() && now - it->second < 3000)
+        return it->first;
+    const QString branch = gitBranchUncached(filePath);
+    m_branchCache.insert(key, {branch, now});
+    return branch;
+}
+
+QString MainWindow::gitBranchUncached(const QString &filePath) const
 {
     if (filePath.isEmpty())
         return QString();
@@ -2296,7 +2349,8 @@ void MainWindow::runCurrent(bool interactive)
                 f = TerminalDock::RunFocus::None;
             else if (m_settings.runFocus == 2)
                 f = TerminalDock::RunFocus::OnInput;
-            m_terminal->runCommand(QStringLiteral("make"), mk.absolutePath(), f);
+            if (!m_terminal->runCommand(QStringLiteral("make"), mk.absolutePath(), f))
+                statusBar()->showMessage(tr("Not run: the file or folder name contains control characters — rename it."), 8000);
         }
         return;
     }
@@ -2374,8 +2428,19 @@ void MainWindow::runCurrent(bool interactive)
         focus = TerminalDock::RunFocus::None;
     else if (m_settings.runFocus == 2 && !interactive)
         focus = TerminalDock::RunFocus::OnInput;
-    m_terminal->runCommand(runLang.commandFor(runInfo.absoluteFilePath(), tool, flags, interactive, runAfterBuild),
-                           runInfo.absolutePath(), focus);
+    const QString cmd = runLang.commandFor(runInfo.absoluteFilePath(), tool, flags, interactive, runAfterBuild);
+    // Compiladas: a pasta privada de saída tem de existir e ser só do usuário.
+    if (cmd.contains(Language::outputDir())) {
+        QString err;
+        if (!Language::ensureOutputDir(&err)) {
+            statusBar()->showMessage(err, 8000);
+            return;
+        }
+    }
+    if (!m_terminal->runCommand(cmd, runInfo.absolutePath(), focus)) {
+        statusBar()->showMessage(tr("Not run: the file or folder name contains control characters — rename it."), 8000);
+        return;
+    }
     if (focus != TerminalDock::RunFocus::Terminal)
         editor->setFocus();
 }
@@ -2383,35 +2448,17 @@ void MainWindow::runCurrent(bool interactive)
 void MainWindow::previewCurrent(CodeEditor *editor)
 {
     const QFileInfo info(editor->filePath());
-    QString root = QDir(info.absolutePath()).absolutePath();
-    // Detecta a raiz do site: se o HTML usa caminhos absolutos ("/dist/…"), sobe
-    // até o ancestral que mais contém esses caminhos de topo, para que CSS/JS
-    // absolutos resolvam.
-    {
-        static const QRegularExpression re(QStringLiteral("(?:href|src)\\s*=\\s*[\"']/([^/\"'?#]+)"));
-        QSet<QString> tops;
-        auto it = re.globalMatch(editor->toPlainText());
-        while (it.hasNext())
-            tops.insert(it.next().captured(1));
-        if (!tops.isEmpty()) {
-            QDir d(root);
-            QString best = root;
-            int bestCount = 0;
-            for (int up = 0; up <= 8; ++up) {
-                int count = 0;
-                for (const QString &seg : std::as_const(tops))
-                    if (d.exists(seg))
-                        ++count;
-                if (count > bestCount) {
-                    bestCount = count;
-                    best = d.absolutePath();
-                }
-                if (!d.cdUp())
-                    break;
-            }
-            if (bestCount > 0)
-                root = best;
-        }
+    // Raiz do site (sobe para caminhos absolutos "/css/…"). O JavaScript da
+    // página lê tudo o que o servidor publica: Settings → Preview pode limitar
+    // as pastas permitidas (vazio = livre, padrão).
+    const QString root = PreviewServer::siteRoot(info.absoluteFilePath(), editor->toPlainText(),
+                                                 m_settings.previewAllowedDirs);
+    if (root.isEmpty()) {
+        statusBar()->showMessage(tr("Live preview refused: the page is outside the folders allowed in "
+                                    "Settings → Preview."), 8000);
+        if (m_livePreviewAction)
+            m_livePreviewAction->setChecked(false);
+        return;
     }
     const QString relPath = QString::fromUtf8(QUrl::toPercentEncoding(QDir(root).relativeFilePath(info.absoluteFilePath()), "/"));
     const QString host = m_settings.previewHost.isEmpty() ? QStringLiteral("127.0.0.1") : m_settings.previewHost;
@@ -2536,6 +2583,10 @@ void MainWindow::previewCurrent(CodeEditor *editor)
             QDesktopServices::openUrl(url);
         } else {
             const QStringList b = QProcess::splitCommand(m_settings.previewBrowser);
+            if (b.isEmpty()) { // aspas desbalanceadas etc.: usa o navegador padrão
+                QDesktopServices::openUrl(url);
+                return;
+            }
             QStringList args = b.mid(1);
             args << url.toString();
             QProcess::startDetached(b.first(), args);
@@ -3751,7 +3802,8 @@ void MainWindow::runProject(bool build, bool run)
         focus = TerminalDock::RunFocus::None;
     else if (m_settings.runFocus == 2)
         focus = TerminalDock::RunFocus::OnInput;
-    m_terminal->runCommand(steps.join(QStringLiteral(" && ")), m_project->root(), focus);
+    if (!m_terminal->runCommand(steps.join(QStringLiteral(" && ")), m_project->root(), focus))
+        statusBar()->showMessage(tr("Not run: the file or folder name contains control characters — rename it."), 8000);
 }
 
 void MainWindow::configureProjectCommands()

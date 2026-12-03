@@ -1,11 +1,13 @@
 #include "../src/CodeEditor.h"
 #include "../src/Document.h"
+#include "../src/FindBar.h"
 #include "../src/Icons.h"
 #include "../src/MainWindow.h"
 #include "../src/ProjectPanel.h"
 #include "../src/TerminalDock.h"
 
 #include <qtermwidget.h>
+#include <QAction>
 #include <QApplication>
 #include <QComboBox>
 #include <QDockWidget>
@@ -189,6 +191,33 @@ private Q_SLOTS:
         QVERIFY(gotoSpin->isVisible());
         cursor->click();
         QVERIFY(!gotoSpin->isVisible());
+    }
+
+    // Ctrl+F (ação Localizar) não alterna: acionada de novo com a barra aberta,
+    // ela continua aberta (só volta o foco à busca); fecha com Esc.
+    void findActionDoesNotToggle()
+    {
+        QTemporaryDir tmp;
+        const QString f = tmp.filePath(QStringLiteral("a.c"));
+        write(f, "int main() {\n    return 0;\n}\n");
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.openFiles({f});
+        auto *bar = w.findChild<FindBar *>();
+        QVERIFY(bar);
+        QAction *find = nullptr;
+        for (QAction *a : w.findChildren<QAction *>())
+            if (a->text() == QStringLiteral("&Find…") && a->shortcut() == QKeySequence(QKeySequence::Find))
+                find = a;
+        QVERIFY(find);
+        QVERIFY(!bar->isVisible());
+        find->trigger();
+        QVERIFY(bar->isVisible());
+        find->trigger(); // antes fechava a barra (toggle)
+        QVERIFY(bar->isVisible());
+        QTest::keyClick(bar, Qt::Key_Escape);
+        QVERIFY(!bar->isVisible());
     }
 
     // "Abrir arquivo" começa na pasta da aba ATIVA, não na do último arquivo aberto.

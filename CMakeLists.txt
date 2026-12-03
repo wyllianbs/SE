@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(slayer-editor VERSION 0.8.0 LANGUAGES CXX)
+project(slayer-editor VERSION 1.0.0 LANGUAGES CXX)
+
+# Sem tipo de build (cmake -S . -B build), o binário sairia sem otimização.
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
+endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,7 +14,7 @@ set(CMAKE_AUTORCC ON)
 
 include(GNUInstallDirs)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Network LinguistTools)
+find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Network LinguistTools)
 find_package(qtermwidget6 REQUIRED)
 
 # Fontes do app (sem o main.cpp): o executável e o tst_mainwindow.
@@ -50,6 +55,12 @@ target_compile_definitions(slayer-editor PRIVATE
 )
 
 target_link_libraries(slayer-editor PRIVATE Qt6::Widgets Qt6::Network qtermwidget6)
+
+# Ganchos SLAYER_DEBUG_* (capturas de tela/automação). Desligados no pacote Debian.
+option(SLAYER_DEBUG_HOOKS "Enable the SLAYER_DEBUG_* screenshot/automation hooks" ON)
+if(SLAYER_DEBUG_HOOKS)
+    target_compile_definitions(slayer-editor PRIVATE SLAYER_DEBUG_HOOKS)
+endif()
 
 # Traduções: os .qm vão embutidos no binário, em :/i18n.
 qt_add_translations(slayer-editor

@@ -139,6 +139,10 @@ sudo apt install gdb</source>
 Instale com:
 sudo apt install gdb</translation>
     </message>
+    <message>
+        <source>The program path contains control characters; rename it to debug.</source>
+        <translation>O caminho do programa contém caracteres de controle; renomeie-o para depurar.</translation>
+    </message>
 </context>
 <context>
     <name>Document</name>
@@ -153,6 +157,14 @@ sudo apt install gdb</translation>
     <message>
         <source>Some characters cannot be represented in %1.</source>
         <translation>Alguns caracteres não podem ser representados em %1.</translation>
+    </message>
+    <message>
+        <source>Not a regular file.</source>
+        <translation>Não é um arquivo comum.</translation>
+    </message>
+    <message>
+        <source>The file is too large to open (%1 MB; the limit is %2 MB).</source>
+        <translation>O arquivo é grande demais para abrir (%1 MB; o limite é %2 MB).</translation>
     </message>
 </context>
 <context>
@@ -324,10 +336,6 @@ sudo apt install gdb</translation>
         <translation>desempenho grande arquivo lento realce minificado rápido</translation>
     </message>
     <message>
-        <source>&lt;p&gt;&lt;b&gt;Settings → Editor → Performance&lt;/b&gt; (off by default) turns off syntax highlighting, code folding, the minimap, indent guides and occurrence highlighting. &lt;b&gt;Automatic&lt;/b&gt; decides when a file is opened: more lines or MB than the limits set there, or a line longer than 10,000 characters (minified code). &lt;b&gt;Always&lt;/b&gt; applies to every file. The status bar shows “Performance” while it is on.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;&lt;b&gt;Configurações → Editor → Desempenho&lt;/b&gt; (desligado por padrão) desliga o realce de sintaxe, o dobramento, o minimap, as guias de indentação e o destaque de ocorrências. &lt;b&gt;Automático&lt;/b&gt; decide ao abrir o arquivo: mais linhas ou MB que os limites definidos ali, ou uma linha com mais de 10.000 caracteres (código minificado). &lt;b&gt;Sempre&lt;/b&gt; vale para todos os arquivos. A barra de status mostra “Desempenho” enquanto ele está ativo.&lt;/p&gt;</translation>
-    </message>
-    <message>
         <source>Profiles</source>
         <translation>Perfis</translation>
     </message>
@@ -364,10 +372,6 @@ sudo apt install gdb</translation>
         <translation>Nenhum tópico encontrado.</translation>
     </message>
     <message>
-        <source>&lt;p&gt;Suggestions appear after two letters: words of the file, language keywords and, when a language server runs, its items (shown first). %1 opens the list at any time. %2 or %3 accept, %4 closes.&lt;/p&gt;&lt;p&gt;Turn it on or off in &lt;b&gt;View&lt;/b&gt; or &lt;b&gt;Settings → Editor → Features&lt;/b&gt;.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;As sugestões aparecem depois de duas letras: palavras do arquivo, palavras-chave da linguagem e, quando há um servidor de linguagem, os itens dele (mostrados primeiro). %1 abre a lista a qualquer momento. %2 ou %3 aceitam, %4 fecha.&lt;/p&gt;&lt;p&gt;Ligue ou desligue em &lt;b&gt;Exibir&lt;/b&gt; ou &lt;b&gt;Configurações → Editor → Recursos&lt;/b&gt;.&lt;/p&gt;</translation>
-    </message>
-    <message>
         <source>fold unfold collapse expand block folding node toplevel</source>
         <translation>fold unfold collapse expand block folding node toplevel dobrar desdobrar recolher expandir bloco dobramento nó nível superior</translation>
     </message>
@@ -388,16 +392,8 @@ sudo apt install gdb</translation>
         <translation>&lt;p&gt;%1 mostra ou oculta o terminal e move o foco para ele; %2 abre uma nova aba de terminal. O botão ▥ na barra de título dele o move para a esquerda, topo, direita ou base; também dá para arrastá-lo pelo título ou destacá-lo como janela. %3 / %4 copiam e colam no terminal, e %5 localiza texto nele (fora do terminal é Buscar no Projeto).&lt;/p&gt;&lt;p&gt;%6 interrompe o processo em execução (envia SIGINT, como um terminal padrão). Clique com o botão direito no terminal para copiar e colar, selecionar tudo, localizar, limpar, salvar a saída, zoom, abrir o gerenciador de arquivos ali, renomear a aba e monitorar atividade ou silêncio; &lt;b&gt;Configurar&lt;/b&gt; define o esquema de cores, a forma do cursor, o histórico e a barra de rolagem (também em &lt;b&gt;Configurações → Terminal&lt;/b&gt;).&lt;/p&gt;&lt;p&gt;Digitar &lt;code&gt;exit&lt;/code&gt; inicia um novo shell. Com uma pasta aberta, os terminais novos começam nela. Fonte, tamanho, shell e cursor ficam em &lt;b&gt;Configurações → Terminal&lt;/b&gt;.&lt;/p&gt;</translation>
     </message>
     <message>
-        <source>&lt;p&gt;%1 toggles the find bar (press it again, or &lt;b&gt;Esc&lt;/b&gt;, to close it) and %2 opens the replace bar. %3 / %4 jump to the next or previous match; &lt;b&gt;Aa&lt;/b&gt; matches case and &lt;b&gt;Word&lt;/b&gt; whole words.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;%1 alterna a barra de busca (acione de novo, ou &lt;b&gt;Esc&lt;/b&gt;, para fechá-la) e %2 abre a de substituição. %3 / %4 vão para a ocorrência seguinte ou anterior; &lt;b&gt;Aa&lt;/b&gt; diferencia maiúsculas e &lt;b&gt;Palavra&lt;/b&gt; busca palavras inteiras.&lt;/p&gt;</translation>
-    </message>
-    <message>
         <source>html preview browser live reload css javascript server php sse debounce</source>
         <translation>html pré-visualização navegador ao vivo recarregar css javascript servidor php sse atraso</translation>
-    </message>
-    <message>
-        <source>&lt;p&gt;For HTML files, %1 opens the page in the browser and reloads it as you edit. The browser keeps a persistent connection (Server-Sent Events) and reloads only when the editor sends a change — no polling requests.&lt;/p&gt;&lt;p&gt;The server (built-in or an external one such as &lt;code&gt;php -S&lt;/code&gt;), host, port, browser, reload mode and debounce delay are in &lt;b&gt;Settings → Preview&lt;/b&gt;. In &apos;On all changes&apos; mode the debounce delay (default 500 ms) avoids a reload on every keystroke.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Em arquivos HTML, %1 abre a página no navegador e a recarrega enquanto você edita. O navegador mantém uma conexão persistente (Server-Sent Events) e recarrega apenas quando o editor envia uma alteração — sem requisições de sondagem.&lt;/p&gt;&lt;p&gt;O servidor (embutido ou externo, como &lt;code&gt;php -S&lt;/code&gt;), host, porta, navegador, modo de recarga e atraso do debounce ficam em &lt;b&gt;Configurações → Pré-visualização&lt;/b&gt;. No modo &apos;A cada alteração&apos; o atraso do debounce (padrão 500 ms) evita uma recarga a cada tecla.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>theme dark light color appearance scale font size zoom toolbar icons text configure highlight selection bracket tag match opacity</source>
@@ -466,8 +462,24 @@ sudo apt install gdb</translation>
         <translation>run execute compile build f5 gcc g++ go java javac python flags tool multiple files modules header linker main file master run target entry point executar rodar compilar vários arquivos módulos cabeçalho ligador arquivo principal master alvo ponto de entrada go java javac</translation>
     </message>
     <message>
-        <source>&lt;p&gt;%1 saves the file and runs it in the terminal. C, C++ and Rust are compiled to &lt;code&gt;/tmp/slayer_out&lt;/code&gt; and then executed; interpreted languages run directly.&lt;/p&gt;&lt;p&gt;For C, C++, Go and Java, the sibling source files in the same folder that do not have their own &lt;code&gt;main()&lt;/code&gt; are compiled together, so a program split across files (e.g. a module and its &lt;code&gt;.h&lt;/code&gt; header, a Go package, or several Java classes) builds and runs without a Makefile. Other programs in the folder (each with its own &lt;code&gt;main()&lt;/code&gt;) are left out. Because every other source file without a &lt;code&gt;main()&lt;/code&gt; is pulled in, keep one program per folder — or open the folder as a project (see &lt;b&gt;Projects&lt;/b&gt;) — so unrelated modules are not linked in (which could cause “multiple definition” or compile errors).&lt;/p&gt;&lt;p&gt;With a folder open, you can pick the &lt;b&gt;main file&lt;/b&gt; (the one with &lt;code&gt;main()&lt;/code&gt;): right-click its tab or its entry in the project tree and tick &lt;b&gt;Main File (Run Target)&lt;/b&gt;. A star (★) marks it in both places, and from then on %1 compiles and runs the project from that file no matter which tab is active — so running from a helper module (e.g. &lt;code&gt;readCPF.c&lt;/code&gt;) builds the same program as running from &lt;code&gt;main.c&lt;/code&gt;, instead of failing with “undefined reference to &lt;code&gt;main&lt;/code&gt;” (or, in Go, “function main is undeclared”). Right-click and untick it to clear the choice; it is remembered per project. C, C++, Go and Java files can be the main file (Java needs a JDK, with &lt;code&gt;javac&lt;/code&gt;).&lt;/p&gt;&lt;p&gt;%2 runs and stays in the interpreter (Python, JavaScript, shell). In an open folder, %3 builds and runs the whole project (see &lt;b&gt;Projects&lt;/b&gt;).&lt;/p&gt;&lt;p&gt;Change the tool, flags, extensions, the &lt;b&gt;Language name&lt;/b&gt; shown in the list and its &lt;b&gt;Badge&lt;/b&gt; for each language in &lt;b&gt;Settings → Languages&lt;/b&gt; — every language can be renamed (for example “LLVM” instead of the tool) and given a badge from the built-in library (Zig, Kotlin, Swift and many more) or an image file of your own; the default badge follows the language. Add your own language (Ruby, Lua, Perl…) with &lt;b&gt;Add Language…&lt;/b&gt; and tick &lt;b&gt;Compiled&lt;/b&gt; to build it to &lt;code&gt;/tmp/slayer_out&lt;/code&gt; (like C/C++) instead of just passing the file to the tool. For any compiled language, &lt;b&gt;Run after building&lt;/b&gt; (on by default) chooses whether %1 also runs the binary or only builds it.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;%1 salva o arquivo e o executa no terminal. C, C++ e Rust são compilados para &lt;code&gt;/tmp/slayer_out&lt;/code&gt; e então executados; as linguagens interpretadas rodam diretamente.&lt;/p&gt;&lt;p&gt;Em C, C++, Go e Java, os arquivos-fonte vizinhos da mesma pasta que não têm o próprio &lt;code&gt;main()&lt;/code&gt; são compilados juntos, de modo que um programa repartido em vários arquivos (p. ex. um módulo e seu cabeçalho &lt;code&gt;.h&lt;/code&gt;, um pacote Go, ou várias classes Java) compila e roda sem Makefile. Outros programas da pasta (cada um com seu próprio &lt;code&gt;main()&lt;/code&gt;) ficam de fora. Como todo arquivo-fonte sem &lt;code&gt;main()&lt;/code&gt; é incluído, mantenha um programa por pasta — ou abra a pasta como projeto (veja &lt;b&gt;Projetos&lt;/b&gt;) — para que módulos sem relação não sejam ligados (o que poderia causar “multiple definition” ou erros de compilação).&lt;/p&gt;&lt;p&gt;Com uma pasta aberta, você pode escolher o &lt;b&gt;arquivo principal&lt;/b&gt; (o que tem &lt;code&gt;main()&lt;/code&gt;): clique com o botão direito na aba dele ou na entrada da árvore do projeto e marque &lt;b&gt;Arquivo principal (alvo de execução)&lt;/b&gt;. Uma estrela (★) o assinala nos dois lugares e, daí em diante, %1 compila e executa o projeto a partir desse arquivo não importa qual aba esteja ativa — assim, executar de um módulo auxiliar (p. ex. &lt;code&gt;readCPF.c&lt;/code&gt;) compila o mesmo programa que executar de &lt;code&gt;main.c&lt;/code&gt;, em vez de falhar com “undefined reference to &lt;code&gt;main&lt;/code&gt;” (ou, em Go, “function main is undeclared”). Clique com o botão direito e desmarque para remover a escolha; ela é lembrada por projeto. Arquivos C, C++, Go e Java podem ser o arquivo principal (Java precisa de um JDK, com &lt;code&gt;javac&lt;/code&gt;).&lt;/p&gt;&lt;p&gt;%2 executa e permanece no interpretador (Python, JavaScript, shell). Com uma pasta aberta, %3 compila e executa o projeto inteiro (veja &lt;b&gt;Projetos&lt;/b&gt;).&lt;/p&gt;&lt;p&gt;Altere a ferramenta, as flags, as extensões, o &lt;b&gt;Nome da linguagem&lt;/b&gt; exibido na lista e o &lt;b&gt;Badge&lt;/b&gt; de cada linguagem em &lt;b&gt;Configurações → Linguagens&lt;/b&gt; — toda linguagem pode ser renomeada (por exemplo “LLVM” no lugar da ferramenta) e receber um badge da biblioteca embutida (Zig, Kotlin, Swift e muitos outros) ou um arquivo de imagem seu; o badge padrão acompanha a linguagem. Adicione sua própria linguagem (Ruby, Lua, Perl…) com &lt;b&gt;Adicionar linguagem…&lt;/b&gt; e marque &lt;b&gt;Compilada&lt;/b&gt; para compilá-la em &lt;code&gt;/tmp/slayer_out&lt;/code&gt; (como C/C++) em vez de apenas passar o arquivo à ferramenta. Para qualquer linguagem compilada, &lt;b&gt;Executar após compilar&lt;/b&gt; (ligado por padrão) escolhe se %1 também executa o binário ou apenas o compila.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;%1 opens the find bar (pressing it again only puts the focus back in the search field) and %2 opens the replace bar; &lt;b&gt;Esc&lt;/b&gt; or the ✕ button closes it. %3 / %4 jump to the next or previous match; &lt;b&gt;Aa&lt;/b&gt; matches case and &lt;b&gt;Word&lt;/b&gt; whole words.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;%1 abre a barra de busca (acioná-lo de novo só devolve o foco ao campo de busca) e %2 abre a de substituição; &lt;b&gt;Esc&lt;/b&gt; ou o botão ✕ a fecha. %3 / %4 vão para a ocorrência seguinte ou anterior; &lt;b&gt;Aa&lt;/b&gt; diferencia maiúsculas e &lt;b&gt;Palavra&lt;/b&gt; busca palavras inteiras.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;%1 saves the file and runs it in the terminal. C, C++ and Rust are compiled into a private folder (&lt;code&gt;~/.cache/slayer-editor/slayer-editor/out&lt;/code&gt;) and then executed; interpreted languages run directly.&lt;/p&gt;&lt;p&gt;For C, C++, Go and Java, the sibling source files in the same folder that do not have their own &lt;code&gt;main()&lt;/code&gt; are compiled together, so a program split across files (e.g. a module and its &lt;code&gt;.h&lt;/code&gt; header, a Go package, or several Java classes) builds and runs without a Makefile. Other programs in the folder (each with its own &lt;code&gt;main()&lt;/code&gt;) are left out. Because every other source file without a &lt;code&gt;main()&lt;/code&gt; is pulled in, keep one program per folder — or open the folder as a project (see &lt;b&gt;Projects&lt;/b&gt;) — so unrelated modules are not linked in (which could cause “multiple definition” or compile errors).&lt;/p&gt;&lt;p&gt;With a folder open, you can pick the &lt;b&gt;main file&lt;/b&gt; (the one with &lt;code&gt;main()&lt;/code&gt;): right-click its tab or its entry in the project tree and tick &lt;b&gt;Main File (Run Target)&lt;/b&gt;. A star (★) marks it in both places, and from then on %1 compiles and runs the project from that file no matter which tab is active — so running from a helper module (e.g. &lt;code&gt;readCPF.c&lt;/code&gt;) builds the same program as running from &lt;code&gt;main.c&lt;/code&gt;, instead of failing with “undefined reference to &lt;code&gt;main&lt;/code&gt;” (or, in Go, “function main is undeclared”). Right-click and untick it to clear the choice; it is remembered per project. C, C++, Go and Java files can be the main file (Java needs a JDK, with &lt;code&gt;javac&lt;/code&gt;).&lt;/p&gt;&lt;p&gt;%2 runs and stays in the interpreter (Python, JavaScript, shell). In an open folder, %3 builds and runs the whole project (see &lt;b&gt;Projects&lt;/b&gt;).&lt;/p&gt;&lt;p&gt;Change the tool, flags, extensions, the &lt;b&gt;Language name&lt;/b&gt; shown in the list and its &lt;b&gt;Badge&lt;/b&gt; for each language in &lt;b&gt;Settings → Languages&lt;/b&gt; — every language can be renamed (for example “LLVM” instead of the tool) and given a badge from the built-in library (Zig, Kotlin, Swift and many more) or an image file of your own; the default badge follows the language. Add your own language (Ruby, Lua, Perl…) with &lt;b&gt;Add Language…&lt;/b&gt; and tick &lt;b&gt;Compiled&lt;/b&gt; to build it in that private folder (like C/C++) instead of just passing the file to the tool. For any compiled language, &lt;b&gt;Run after building&lt;/b&gt; (on by default) chooses whether %1 also runs the binary or only builds it.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;%1 salva o arquivo e o executa no terminal. C, C++ e Rust são compilados numa pasta privada (&lt;code&gt;~/.cache/slayer-editor/slayer-editor/out&lt;/code&gt;) e então executados; as linguagens interpretadas rodam diretamente.&lt;/p&gt;&lt;p&gt;Em C, C++, Go e Java, os arquivos-fonte vizinhos da mesma pasta que não têm o próprio &lt;code&gt;main()&lt;/code&gt; são compilados juntos, de modo que um programa repartido em vários arquivos (p. ex. um módulo e seu cabeçalho &lt;code&gt;.h&lt;/code&gt;, um pacote Go, ou várias classes Java) compila e roda sem Makefile. Outros programas da pasta (cada um com seu próprio &lt;code&gt;main()&lt;/code&gt;) ficam de fora. Como todo arquivo-fonte sem &lt;code&gt;main()&lt;/code&gt; é incluído, mantenha um programa por pasta — ou abra a pasta como projeto (veja &lt;b&gt;Projetos&lt;/b&gt;) — para que módulos sem relação não sejam ligados (o que poderia causar “multiple definition” ou erros de compilação).&lt;/p&gt;&lt;p&gt;Com uma pasta aberta, você pode escolher o &lt;b&gt;arquivo principal&lt;/b&gt; (o que tem &lt;code&gt;main()&lt;/code&gt;): clique com o botão direito na aba dele ou na entrada da árvore do projeto e marque &lt;b&gt;Arquivo principal (alvo de execução)&lt;/b&gt;. Uma estrela (★) o assinala nos dois lugares e, daí em diante, %1 compila e executa o projeto a partir desse arquivo não importa qual aba esteja ativa — assim, executar de um módulo auxiliar (p. ex. &lt;code&gt;readCPF.c&lt;/code&gt;) compila o mesmo programa que executar de &lt;code&gt;main.c&lt;/code&gt;, em vez de falhar com “undefined reference to &lt;code&gt;main&lt;/code&gt;” (ou, em Go, “function main is undeclared”). Clique com o botão direito e desmarque para remover a escolha; ela é lembrada por projeto. Arquivos C, C++, Go e Java podem ser o arquivo principal (Java precisa de um JDK, com &lt;code&gt;javac&lt;/code&gt;).&lt;/p&gt;&lt;p&gt;%2 executa e permanece no interpretador (Python, JavaScript, shell). Com uma pasta aberta, %3 compila e executa o projeto inteiro (veja &lt;b&gt;Projetos&lt;/b&gt;).&lt;/p&gt;&lt;p&gt;Altere a ferramenta, as flags, as extensões, o &lt;b&gt;Nome da linguagem&lt;/b&gt; exibido na lista e o &lt;b&gt;Badge&lt;/b&gt; de cada linguagem em &lt;b&gt;Configurações → Linguagens&lt;/b&gt; — toda linguagem pode ser renomeada (por exemplo “LLVM” no lugar da ferramenta) e receber um badge da biblioteca embutida (Zig, Kotlin, Swift e muitos outros) ou um arquivo de imagem seu; o badge padrão acompanha a linguagem. Adicione sua própria linguagem (Ruby, Lua, Perl…) com &lt;b&gt;Adicionar linguagem…&lt;/b&gt; e marque &lt;b&gt;Compilada&lt;/b&gt; para compilá-la nessa pasta privada (como C/C++) em vez de apenas passar o arquivo à ferramenta. Para qualquer linguagem compilada, &lt;b&gt;Executar após compilar&lt;/b&gt; (ligado por padrão) escolhe se %1 também executa o binário ou apenas o compila.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;Suggestions appear after two letters as gray text at the cursor: words near the cursor, language keywords and, when a language server runs, its items (first). %1 shows a suggestion at any time; %2 accepts it and %3 dismisses it.&lt;/p&gt;&lt;p&gt;Turn it on or off in &lt;b&gt;View&lt;/b&gt; or &lt;b&gt;Settings → Editor → Features&lt;/b&gt;.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;As sugestões aparecem depois de duas letras como texto cinza no cursor: palavras perto do cursor, palavras-chave da linguagem e, quando há um servidor de linguagem, os itens dele (primeiro). %1 mostra uma sugestão a qualquer momento; %2 a aceita e %3 a dispensa.&lt;/p&gt;&lt;p&gt;Ligue ou desligue em &lt;b&gt;Exibir&lt;/b&gt; ou &lt;b&gt;Configurações → Editor → Recursos&lt;/b&gt;.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Settings → Editor → Performance&lt;/b&gt; (automatic by default) turns off syntax highlighting, code folding, the minimap, indent guides and occurrence highlighting. &lt;b&gt;Automatic&lt;/b&gt; decides when a file is opened: more lines or MB than the limits set there, or a line longer than 10,000 characters (minified code). &lt;b&gt;Always&lt;/b&gt; applies to every file. The status bar shows “Performance” while it is on.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;&lt;b&gt;Configurações → Editor → Desempenho&lt;/b&gt; (automático por padrão) desliga o realce de sintaxe, o dobramento, o minimap, as guias de indentação e o destaque de ocorrências. &lt;b&gt;Automático&lt;/b&gt; decide ao abrir o arquivo: mais linhas ou MB que os limites definidos ali, ou uma linha com mais de 10.000 caracteres (código minificado). &lt;b&gt;Sempre&lt;/b&gt; vale para todos os arquivos. A barra de status mostra “Desempenho” enquanto ele está ativo.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;For HTML files, %1 opens the page in the browser and reloads it as you edit. The browser keeps a persistent connection (Server-Sent Events) and reloads only when the editor sends a change — no polling requests.&lt;/p&gt;&lt;p&gt;The server (built-in or an external one such as &lt;code&gt;php -S&lt;/code&gt;), host, port, browser, reload mode and debounce delay are in &lt;b&gt;Settings → Preview&lt;/b&gt;. In &apos;On all changes&apos; mode the debounce delay (default 500 ms) avoids a reload on every keystroke.&lt;/p&gt;&lt;p&gt;If the page uses absolute paths (&lt;code&gt;/css/…&lt;/code&gt;), the server publishes the folder that contains them, and the page&apos;s JavaScript can read everything in it (hidden files are never served). To keep that within chosen folders, list them under &lt;b&gt;Settings → Preview → Access&lt;/b&gt;; empty means no restriction.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;Em arquivos HTML, %1 abre a página no navegador e a recarrega enquanto você edita. O navegador mantém uma conexão persistente (Server-Sent Events) e recarrega apenas quando o editor envia uma alteração — sem requisições de sondagem.&lt;/p&gt;&lt;p&gt;O servidor (embutido ou externo, como &lt;code&gt;php -S&lt;/code&gt;), host, porta, navegador, modo de recarga e atraso do debounce ficam em &lt;b&gt;Configurações → Pré-visualização&lt;/b&gt;. No modo &apos;A cada alteração&apos; o atraso do debounce (padrão 500 ms) evita uma recarga a cada tecla.&lt;/p&gt;&lt;p&gt;Se a página usa caminhos absolutos (&lt;code&gt;/css/…&lt;/code&gt;), o servidor publica a pasta que os contém, e o JavaScript da página pode ler tudo dentro dela (arquivos ocultos nunca são servidos). Para manter isso dentro de pastas escolhidas, liste-as em &lt;b&gt;Configurações → Pré-visualização → Acesso&lt;/b&gt;; vazio significa sem restrição.&lt;/p&gt;</translation>
     </message>
 </context>
 <context>
@@ -475,6 +487,14 @@ sudo apt install gdb</translation>
     <message>
         <source>Plain Text</source>
         <translation>Texto simples</translation>
+    </message>
+    <message>
+        <source>Could not create %1</source>
+        <translation>Não foi possível criar %1</translation>
+    </message>
+    <message>
+        <source>%1 is not a private folder of yours</source>
+        <translation>%1 não é uma pasta privada sua</translation>
     </message>
 </context>
 <context>
@@ -1639,6 +1659,22 @@ sudo apt install gdb</translation>
         <source>Main file: %1</source>
         <translation>Arquivo principal: %1</translation>
     </message>
+    <message>
+        <source>“%1” looks like a binary file. Open it as text anyway?</source>
+        <translation>“%1” parece ser um arquivo binário. Abrir como texto mesmo assim?</translation>
+    </message>
+    <message>
+        <source>“%1” is large (%2 MB) and may make the editor slow. Open it anyway?</source>
+        <translation>“%1” é grande (%2 MB) e pode deixar o editor lento. Abrir mesmo assim?</translation>
+    </message>
+    <message>
+        <source>Not run: the file or folder name contains control characters — rename it.</source>
+        <translation>Não executado: o nome do arquivo ou da pasta contém caracteres de controle — renomeie-o.</translation>
+    </message>
+    <message>
+        <source>Live preview refused: the page is outside the folders allowed in Settings → Preview.</source>
+        <translation>Pré-visualização recusada: a página está fora das pastas permitidas em Configurações → Pré-visualização.</translation>
+    </message>
 </context>
 <context>
     <name>NewFileDialog</name>
@@ -1750,6 +1786,10 @@ Arquivo ▸ Abrir Pasta… (Ctrl+Shift+O)</translation>
     <message>
         <source>Main File (Run Target)</source>
         <translation>Arquivo principal (alvo de execução)</translation>
+    </message>
+    <message>
+        <source>Invalid name: “%1”.</source>
+        <translation>Nome inválido: “%1”.</translation>
     </message>
 </context>
 <context>
@@ -2446,10 +2486,6 @@ Arquivo ▸ Abrir Pasta… (Ctrl+Shift+O)</translation>
         <translation>Configuração (JSON)</translation>
     </message>
     <message>
-        <source>Languages found on this system. Run (F5) saves the file and runs “tool flags file” in the terminal (C, C++, Rust… are compiled to /tmp/slayer_out first; for C and C++ the sibling source files in the folder without their own main() are compiled together, so multi-file programs link without a Makefile). The language server adds diagnostics, completion, go to definition and hover; turn all servers off in Settings → Editor.</source>
-        <translation>Linguagens encontradas neste sistema. Executar (F5) salva o arquivo e roda “ferramenta opções arquivo” no terminal (C, C++, Rust… são compilados em /tmp/slayer_out antes; em C e C++, os fontes vizinhos na pasta sem seu próprio main() são compilados junto, de modo que programas em vários arquivos são ligados sem um Makefile). O servidor de linguagem acrescenta diagnósticos, autocompletar, ir para definição e documentação ao pairar; desligue todos os servidores em Configurações → Editor.</translation>
-    </message>
-    <message>
         <source>Optional: paste the server configuration as JSON (e.g. {&quot;gopls&quot;: {…}}). It is sent to the language server.</source>
         <translation>Opcional: cole a configuração do servidor em JSON (ex. {&quot;gopls&quot;: {…}}). Ela é enviada ao servidor de linguagem.</translation>
     </message>
@@ -2526,10 +2562,6 @@ Arquivo ▸ Abrir Pasta… (Ctrl+Shift+O)</translation>
         <translation>Compilada — gerar um binário (como C/C++)</translation>
     </message>
     <message>
-        <source>Compiles to /tmp/slayer_out instead of just passing the file to the tool</source>
-        <translation>Compila em /tmp/slayer_out em vez de só passar o arquivo à ferramenta</translation>
-    </message>
-    <message>
         <source>Run after building</source>
         <translation>Executar após compilar</translation>
     </message>
@@ -2588,6 +2620,34 @@ Arquivo ▸ Abrir Pasta… (Ctrl+Shift+O)</translation>
     <message>
         <source>Only in a folder with a build system (Make, CMake…). When off (the default), Run (F5) follows the build system: it builds the project if one is detected, otherwise it compiles the file (using the main file). Run Project is always on F4.</source>
         <translation>Só numa pasta com sistema de compilação (Make, CMake…). Desligado (padrão), o Run (F5) segue o build system: compila o projeto se houver um detectado, senão compila o arquivo (usando o arquivo principal). O Run Project fica sempre no F4.</translation>
+    </message>
+    <message>
+        <source>Compiles into the private output folder instead of just passing the file to the tool</source>
+        <translation>Compila na pasta privada de saída em vez de apenas passar o arquivo à ferramenta</translation>
+    </message>
+    <message>
+        <source>Languages found on this system. Run (F5) saves the file and runs “tool flags file” in the terminal (C, C++, Rust… are compiled into a private folder first; for C and C++ the sibling source files in the folder without their own main() are compiled together, so multi-file programs link without a Makefile). The language server adds diagnostics, completion, go to definition and hover; turn all servers off in Settings → Editor.</source>
+        <translation>Linguagens encontradas neste sistema. Executar (F5) salva o arquivo e roda “ferramenta opções arquivo” no terminal (C, C++, Rust… são compilados numa pasta privada antes; em C e C++, os fontes vizinhos na pasta sem seu próprio main() são compilados junto, de modo que programas em vários arquivos são ligados sem um Makefile). O servidor de linguagem acrescenta diagnósticos, autocompletar, ir para definição e documentação ao pairar; desligue todos os servidores em Configurações → Editor.</translation>
+    </message>
+    <message>
+        <source>Empty: any folder (the root may go up to /)
+e.g. ~/www
+/media</source>
+        <translation>Vazio: qualquer pasta (a raiz pode subir até /)
+ex.: ~/www
+/media</translation>
+    </message>
+    <message>
+        <source>When the page uses absolute paths (/css/…), the preview serves the folder that contains them — everything inside it is readable by the page&apos;s JavaScript. List folders (one per line, ~/ = home) to keep the root inside them; pages outside every listed folder are not previewed.</source>
+        <translation>Quando a página usa caminhos absolutos (/css/…), a pré-visualização serve a pasta que os contém — tudo dentro dela pode ser lido pelo JavaScript da página. Liste pastas (uma por linha, ~/ = pasta pessoal) para manter a raiz dentro delas; páginas fora de todas as pastas listadas não são pré-visualizadas.</translation>
+    </message>
+    <message>
+        <source>Allowed site folders (one per line; empty = no restriction)</source>
+        <translation>Pastas de site permitidas (uma por linha; vazio = sem restrição)</translation>
+    </message>
+    <message>
+        <source>Access</source>
+        <translation>Acesso</translation>
     </message>
 </context>
 <context>

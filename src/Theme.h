@@ -56,5 +56,5 @@ struct Theme
     static const QList<Field> &fields();
 
     /** Grava o esquema de cores do QTermWidget e devolve o nome dele. */
-    QString writeTerminalScheme(const QString &dir, const QString &name = QString()) const;
+    QString writeTerminalScheme(const QString &dir, const QString &requestedName = QString()) const;
 };

@@ -6,6 +6,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -16,6 +17,7 @@ QuickOpen::QuickOpen(Project *project, QWidget *parent)
     , m_input(new QLineEdit)
     , m_list(new QListWidget)
     , m_info(new QLabel)
+    , m_debounce(new QTimer(this))
 {
     setObjectName(QStringLiteral("QuickOpen"));
     setAttribute(Qt::WA_DeleteOnClose);
@@ -28,7 +30,11 @@ QuickOpen::QuickOpen(Project *project, QWidget *parent)
     layout->addWidget(m_input);
     layout->addWidget(m_list);
     layout->addWidget(m_info);
-    connect(m_input, &QLineEdit::textChanged, this, &QuickOpen::filter);
+    // Pontuar todos os arquivos a cada tecla travava em projetos grandes: espera a pausa.
+    m_debounce->setSingleShot(true);
+    m_debounce->setInterval(80);
+    connect(m_debounce, &QTimer::timeout, this, &QuickOpen::filter);
+    connect(m_input, &QLineEdit::textChanged, m_debounce, qOverload<>(&QTimer::start));
     connect(m_list, &QListWidget::itemActivated, this, [this]() { accept(); });
     connect(project, &Project::filesListed, this, &QuickOpen::filter);
     if (parent) {
@@ -96,6 +102,10 @@ bool QuickOpen::eventFilter(QObject *watched, QEvent *event)
             return true;
         case Qt::Key_Return:
         case Qt::Key_Enter:
+            if (m_debounce->isActive()) { // Enter antes do filtro: aplica já
+                m_debounce->stop();
+                filter();
+            }
             accept();
             return true;
         default:

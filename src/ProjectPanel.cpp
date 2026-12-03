@@ -193,6 +193,11 @@ void ProjectPanel::createEntry(const QString &dir, bool folder)
                              .trimmed();
     if (name.isEmpty())
         return;
+    // Subpastas ("sub/a.c") valem; caminho absoluto ou ".." sairia da pasta escolhida.
+    if (name.startsWith(QLatin1Char('/')) || name.split(QLatin1Char('/'), Qt::SkipEmptyParts).contains(QLatin1String(".."))) {
+        QMessageBox::warning(this, tr("Project"), tr("Invalid name: “%1”.").arg(name));
+        return;
+    }
     const QString path = QDir(dir).filePath(name);
     if (QFileInfo::exists(path)) {
         QMessageBox::warning(this, tr("Project"), tr("“%1” already exists.").arg(name));
@@ -204,7 +209,7 @@ void ProjectPanel::createEntry(const QString &dir, bool folder)
     } else {
         QDir().mkpath(QFileInfo(path).absolutePath());
         QFile f(path);
-        ok = f.open(QIODevice::WriteOnly);
+        ok = f.open(QIODevice::WriteOnly | QIODevice::NewOnly); // nunca trunca um existente
     }
     if (!ok) {
         QMessageBox::warning(this, tr("Project"), tr("Could not create “%1”.").arg(name));
@@ -222,6 +227,10 @@ void ProjectPanel::renameEntry(const QString &path)
                                                fi.fileName()).trimmed();
     if (name.isEmpty() || name == fi.fileName())
         return;
+    if (name.contains(QLatin1Char('/')) || name == QLatin1String("..")) { // renomear não move
+        QMessageBox::warning(this, tr("Project"), tr("Invalid name: “%1”.").arg(name));
+        return;
+    }
     const QString to = fi.dir().filePath(name);
     if (QFileInfo::exists(to) || !QDir().rename(path, to)) {
         QMessageBox::warning(this, tr("Project"), tr("Could not rename to “%1”.").arg(name));

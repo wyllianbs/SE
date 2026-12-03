@@ -433,10 +433,10 @@ Theme Theme::fromJson(const QJsonObject &o)
     return t;
 }
 
-QString Theme::writeTerminalScheme(const QString &dir, const QString &name) const
+QString Theme::writeTerminalScheme(const QString &dir, const QString &requestedName) const
 {
     QDir().mkpath(dir);
-    const QString schemeName = name.isEmpty() ? QStringLiteral("SlayerEditor-") + id : name;
+    const QString schemeName = requestedName.isEmpty() ? QStringLiteral("SlayerEditor-") + id : requestedName;
     QFile file(dir + QLatin1Char('/') + schemeName + QStringLiteral(".colorscheme"));
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
         return QString();

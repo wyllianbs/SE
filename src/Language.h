@@ -51,8 +51,14 @@ struct Language
     static QString idForSpecialFileName(const QString &fileName);
     bool isCustom() const { return id.startsWith(QLatin1String("custom:")); }
 
-    /** A linguagem compila um binário em /tmp/slayer_out (C/C++, Rust, Pascal…)? */
+    /** A linguagem compila um binário em {out} (C/C++, Rust, Pascal…)? */
     bool isCompiled() const;
+    /** Pasta privada onde as compiladas geram o binário ({out} nos comandos). */
+    static QString outputDir();
+    /** Cria {out} (0700, do próprio usuário); false + mensagem se não der. */
+    static bool ensureOutputDir(QString *error = nullptr);
+    /** Tem caractere de controle (C0, DEL ou C1)? Digitado no terminal, viraria tecla. */
+    static bool hasControlChars(const QString &text);
     /** Monta o comando para um arquivo, já com aspas de shell. runAfterBuild=false
      * nas compiladas: só compila, sem executar o binário. */
     QString commandFor(const QString &filePath, const QString &tool, const QString &flags,

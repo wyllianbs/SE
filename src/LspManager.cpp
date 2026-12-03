@@ -313,13 +313,36 @@ void LspManager::attach(Document *doc)
 {
     const QString id = doc->language().id;
     const LspConfig cfg = m_settings.lspConfig(id);
+    // Arquivo grande (modo desempenho): sem LSP — cada pausa mandaria o texto inteiro.
     const bool wanted = m_settings.lspEnabled && !doc->filePath().isEmpty() && languages().contains(id)
-                        && cfg.enabled;
+                        && cfg.enabled && !doc->isLargeFile();
+    // Registra sempre: restartClients() reanexa todos os documentos ao ligar o LSP.
     Tracked &t = m_docs[doc];
+    if (!t.timer) {
+        t.timer = new QTimer(this);
+        t.timer->setSingleShot(true);
+        t.timer->setInterval(300);
+        connect(t.timer, &QTimer::timeout, this, [this, doc]() { sendChange(doc); });
+        connect(doc->text(), &QTextDocument::contentsChanged, t.timer, qOverload<>(&QTimer::start));
+        connect(doc, &QObject::destroyed, this, [this, doc]() {
+            Tracked gone = m_docs.take(doc);
+            const QJsonObject td{{"textDocument", QJsonObject{{"uri", gone.uri}}}};
+            if (gone.client)
+                gone.client->notify(QStringLiteral("textDocument/didClose"), td);
+            if (gone.client2)
+                gone.client2->notify(QStringLiteral("textDocument/didClose"), td);
+            if (gone.timer)
+                gone.timer->deleteLater();
+        });
+    }
+    // Nada a abrir nem a fechar: sai antes do trabalho caro (raiz no disco, cópia do texto).
+    if (!wanted && !t.client && !t.client2)
+        return;
+
     LspClient *const before = t.client;   // sinaliza status só se algum anexo mudar
     LspClient *const before2 = t.client2;
     const QString uri = QUrl::fromLocalFile(doc->filePath()).toString();
-    const QString root = rootFor(doc->filePath());
+    const QString root = wanted ? rootFor(doc->filePath()) : QString();
 
     LspClient *client = wanted ? clientFor(id, root) : nullptr;
     // Secundário (hoje só o Python o expõe): servidor diferente do principal.
@@ -346,27 +369,14 @@ void LspManager::attach(Document *doc)
     if (closed)
         applyMerged(doc); // reflete no editor a remoção dos diagnósticos do(s) servidor(es) fechado(s)
 
-    if (!t.timer) {
-        t.timer = new QTimer(this);
-        t.timer->setSingleShot(true);
-        t.timer->setInterval(300);
-        connect(t.timer, &QTimer::timeout, this, [this, doc]() { sendChange(doc); });
-        connect(doc->text(), &QTextDocument::contentsChanged, t.timer, qOverload<>(&QTimer::start));
-        connect(doc, &QObject::destroyed, this, [this, doc]() {
-            Tracked gone = m_docs.take(doc);
-            const QJsonObject td{{"textDocument", QJsonObject{{"uri", gone.uri}}}};
-            if (gone.client)
-                gone.client->notify(QStringLiteral("textDocument/didClose"), td);
-            if (gone.client2)
-                gone.client2->notify(QStringLiteral("textDocument/didClose"), td);
-            if (gone.timer)
-                gone.timer->deleteLater();
-        });
-    }
-
     t.uri = uri;
-    const QString text = doc->text()->toPlainText();
+    QString text; // copiado só se algum servidor for abrir o documento
+    bool haveText = false;
     auto open = [&](LspClient *c, int &version) {
+        if (!haveText) {
+            text = doc->text()->toPlainText();
+            haveText = true;
+        }
         version = 1;
         c->notify(QStringLiteral("textDocument/didOpen"),
                   QJsonObject{{"textDocument", QJsonObject{{"uri", uri},
@@ -405,18 +415,6 @@ LspClient *LspManager::provider(const Tracked &t, bool (LspClient::*has)() const
     if (t.client2 && (t.client2->*has)())
         return t.client2;
     return nullptr;
-}
-
-void LspManager::detach(Document *doc)
-{
-    Tracked t = m_docs.take(doc);
-    const QJsonObject td{{"textDocument", QJsonObject{{"uri", t.uri}}}};
-    if (t.client)
-        t.client->notify(QStringLiteral("textDocument/didClose"), td);
-    if (t.client2)
-        t.client2->notify(QStringLiteral("textDocument/didClose"), td);
-    if (t.timer)
-        t.timer->deleteLater();
 }
 
 void LspManager::sendChange(Document *doc)
