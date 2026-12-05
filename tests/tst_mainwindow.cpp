@@ -220,6 +220,44 @@ private Q_SLOTS:
         QVERIFY(!bar->isVisible());
     }
 
+    // Busca que dá a volta / sem resultado: aviso flutuante discreto sobre o
+    // editor (como no Kate), não um texto na barra de busca.
+    void findShowsOverlayOnWrapAndNotFound()
+    {
+        QTemporaryDir tmp;
+        const QString f = tmp.filePath(QStringLiteral("a.txt"));
+        write(f, "alpha beta alpha\n");
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.openFiles({f});
+        CodeEditor *e = editorFor(w, f);
+        QVERIFY(e);
+        auto *bar = w.findChild<FindBar *>();
+        QVERIFY(bar);
+        bar->activate(false);
+        auto *combo = bar->findChild<QComboBox *>();
+        QVERIFY(combo);
+        combo->setEditText(QStringLiteral("alpha"));       // acha a 1ª
+        bar->findNext();                                      // 2ª
+        bar->findNext();                                      // volta à 1ª
+        auto *overlay = e->findChild<QWidget *>(QStringLiteral("FindOverlay"));
+        QVERIFY(overlay);
+        QVERIFY(overlay->isVisible());
+        auto texts = [overlay]() {
+            QStringList t;
+            for (QLabel *l : overlay->findChildren<QLabel *>())
+                t << l->text();
+            return t.join(QLatin1Char(' '));
+        };
+        QVERIFY2(texts().contains(QStringLiteral("Search wrapped")), qPrintable(texts()));
+        combo->setEditText(QStringLiteral("zzz"));
+        QVERIFY2(texts().contains(QStringLiteral("Not found")), qPrintable(texts()));
+        // Some sozinho.
+        QTRY_VERIFY_WITH_TIMEOUT(!overlay->isVisible(), 4000);
+        e->doc()->text()->setModified(false);
+    }
+
     // "Abrir arquivo" começa na pasta da aba ATIVA, não na do último arquivo aberto.
     void openDialogUsesActiveTabDir()
     {

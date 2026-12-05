@@ -4,15 +4,19 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QFrame>
+#include <QGraphicsOpacityEffect>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPropertyAnimation>
 #include <QPushButton>
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QTextEdit>
 #include <QTextDocument>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -25,7 +29,7 @@ FindBar::FindBar(QWidget *parent)
     , m_replaceRow(new QWidget(this))
     , m_caseSensitive(new QCheckBox(tr("Aa"), this))
     , m_wholeWord(new QCheckBox(tr("Word"), this))
-    , m_status(new QLabel(this))
+    , m_overlayTimer(new QTimer(this))
     , m_iconColor(QColor(0x9a, 0x9a, 0x9a))
 {
     setObjectName(QStringLiteral("FindBar"));
@@ -46,7 +50,9 @@ FindBar::FindBar(QWidget *parent)
     m_replace->setClearButtonEnabled(true);
     m_caseSensitive->setToolTip(tr("Match case"));
     m_wholeWord->setToolTip(tr("Whole words only"));
-    m_status->setObjectName(QStringLiteral("FindStatus"));
+    m_overlayTimer->setSingleShot(true);
+    m_overlayTimer->setInterval(1800);
+    connect(m_overlayTimer, &QTimer::timeout, this, &FindBar::hideOverlay);
 
     m_prev = new QPushButton(this);
     m_next = new QPushButton(this);
@@ -70,7 +76,6 @@ FindBar::FindBar(QWidget *parent)
     row->addWidget(m_next);
     row->addWidget(m_caseSensitive);
     row->addWidget(m_wholeWord);
-    row->addWidget(m_status);
     row->addWidget(close);
     layout->addLayout(row);
 
@@ -162,10 +167,74 @@ void FindBar::activate(bool replace)
     m_find->lineEdit()->selectAll();
 }
 
+void FindBar::setEditor(QTextEdit *editor)
+{
+    if (editor != m_editor && m_overlay) // aviso pertence ao editor anterior
+        m_overlay->hide();
+    m_editor = editor;
+}
+
+void FindBar::showOverlay(const QString &text, char32_t glyph)
+{
+    if (!m_editor)
+        return;
+    const QColor accent = m_accent.isValid() ? m_accent : m_editor->palette().color(QPalette::Highlight);
+    if (!m_overlay || m_overlay->parentWidget() != m_editor) {
+        delete m_overlay; // editor anterior (se ainda existir)
+        auto *box = new QFrame(m_editor);
+        box->setObjectName(QStringLiteral("FindOverlay"));
+        box->setAttribute(Qt::WA_TransparentForMouseEvents); // não atrapalha clicar no texto
+        auto *row = new QHBoxLayout(box);
+        row->setContentsMargins(10, 5, 12, 5);
+        row->setSpacing(6);
+        m_overlayIcon = new QLabel(box);
+        m_overlayText = new QLabel(box);
+        row->addWidget(m_overlayIcon);
+        row->addWidget(m_overlayText);
+        box->setGraphicsEffect(new QGraphicsOpacityEffect(box));
+        m_overlay = box;
+    }
+    const QColor bg = m_editor->palette().color(QPalette::Base);
+    m_overlay->setStyleSheet(QStringLiteral("#FindOverlay { background: %1; border: 1px solid %2; border-radius: 6px; }"
+                                            "#FindOverlay QLabel { color: %2; background: transparent; }")
+                                 .arg(bg.name(), accent.name()));
+    m_overlayIcon->setPixmap(Icons::icon(Icons::Glyph(glyph), accent, 14).pixmap(14, 14));
+    m_overlayText->setText(text);
+    m_overlay->adjustSize();
+    // Canto inferior direito da área de texto (fora do minimap e da barra de rolagem).
+    const QRect area = m_editor->viewport()->geometry();
+    m_overlay->move(area.right() - m_overlay->width() - 12, area.bottom() - m_overlay->height() - 10);
+    if (auto *fx = qobject_cast<QGraphicsOpacityEffect *>(m_overlay->graphicsEffect()))
+        fx->setOpacity(1.0);
+    m_overlay->show();
+    m_overlay->raise();
+    m_overlayTimer->start();
+}
+
+void FindBar::hideOverlay()
+{
+    if (!m_overlay || !m_overlay->isVisible())
+        return;
+    auto *fx = qobject_cast<QGraphicsOpacityEffect *>(m_overlay->graphicsEffect());
+    if (!fx) {
+        m_overlay->hide();
+        return;
+    }
+    // Some suavemente, como no Kate.
+    auto *fade = new QPropertyAnimation(fx, "opacity", fx);
+    fade->setDuration(250);
+    fade->setStartValue(1.0);
+    fade->setEndValue(0.0);
+    QPointer<QWidget> box = m_overlay;
+    connect(fade, &QPropertyAnimation::finished, this, [this, box]() {
+        if (box && !m_overlayTimer->isActive()) // um aviso novo não é escondido
+            box->hide();
+    });
+    fade->start(QAbstractAnimation::DeleteWhenStopped);
+}
+
 bool FindBar::find(bool backward)
 {
-    m_status->clear();
-    m_status->setStyleSheet(QString()); // tira o destaque de um aviso anterior
     if (!m_editor || pattern().isEmpty())
         return false;
     QTextDocument::FindFlags flags;
@@ -180,22 +249,12 @@ bool FindBar::find(bool backward)
     c.movePosition(backward ? QTextCursor::End : QTextCursor::Start);
     m_editor->setTextCursor(c);
     if (m_editor->find(pattern(), flags)) {
-        showWrapStatus(backward); // deu a volta: avisa, para não parecer sem fim
+        // Deu a volta: avisa (seta para onde a busca recomeçou), para não parecer sem fim.
+        showOverlay(tr("Search wrapped"), backward ? Icons::ChevronDown : Icons::ChevronUp);
         return true;
     }
-    m_status->setText(tr("No results"));
+    showOverlay(tr("Not found"), Icons::Search);
     return false;
-}
-
-void FindBar::showWrapStatus(bool backward)
-{
-    // ↻ + texto: fica evidente que chegou ao fim (ou início) e recomeçou.
-    m_status->setText(backward
-                          ? tr("↻ Reached the top — continued from the bottom")
-                          : tr("↻ Reached the end — continued from the top"));
-    if (m_accent.isValid())
-        m_status->setStyleSheet(QStringLiteral("#FindStatus { color: %1; font-weight: 600; }")
-                                    .arg(m_accent.name()));
 }
 
 void FindBar::findNext()
@@ -240,8 +299,7 @@ void FindBar::replaceAll()
         ++count;
     }
     edit.endEditBlock();
-    m_status->setStyleSheet(QString()); // sem destaque de wrap
-    m_status->setText(tr("%n replaced", nullptr, count));
+    showOverlay(tr("%n replaced", nullptr, count), Icons::Info);
 }
 
 void FindBar::keyPressEvent(QKeyEvent *event)

@@ -209,10 +209,6 @@ sudo apt install gdb</translation>
         <source>Replace All</source>
         <translation>Substituir tudo</translation>
     </message>
-    <message>
-        <source>No results</source>
-        <translation>Nenhum resultado</translation>
-    </message>
     <message numerus="yes">
         <source>%n replaced</source>
         <translation>
@@ -221,12 +217,12 @@ sudo apt install gdb</translation>
         </translation>
     </message>
     <message>
-        <source>↻ Reached the top — continued from the bottom</source>
-        <translation>↻ Chegou ao início — recomeçou do fim</translation>
+        <source>Search wrapped</source>
+        <translation>A busca deu a volta</translation>
     </message>
     <message>
-        <source>↻ Reached the end — continued from the top</source>
-        <translation>↻ Chegou ao fim — recomeçou do início</translation>
+        <source>Not found</source>
+        <translation>Não encontrado</translation>
     </message>
 </context>
 <context>

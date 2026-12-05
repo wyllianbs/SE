@@ -3,6 +3,13 @@
 All notable changes are also published on the
 [GitHub releases](https://github.com/wyllianbs/SE/releases) page.
 
+## 1.0.2 — 2026-12-05
+
+- **Find/Replace messages are now a discreet overlay, like in Kate.** "Search
+  wrapped" (with an arrow showing where the search restarted), "Not found" and
+  "N replaced" appear in a small box at the bottom right of the editor and fade
+  out after a moment, instead of a long text at the right end of the find bar.
+
 ## 1.0.1 — 2026-12-05
 
 - **The live preview honors the port set in Settings ▸ Preview** (8080 by

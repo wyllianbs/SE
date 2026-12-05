@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QColor>
+#include <QPointer>
 #include <QWidget>
 
 class QComboBox;
@@ -17,7 +18,7 @@ class FindBar : public QWidget
 public:
     explicit FindBar(QWidget *parent = nullptr);
 
-    void setEditor(QTextEdit *editor) { m_editor = editor; }
+    void setEditor(QTextEdit *editor);
     /** Abre a barra (ou, se já aberta, só devolve o foco ao campo de busca).
      *  Não alterna: fecha só com Esc ou com o botão ✕. */
     void activate(bool replace);
@@ -33,8 +34,11 @@ protected:
 
 private:
     bool find(bool backward);
-    /** Mostra, destacado, que a busca passou do fim (ou início) e recomeçou. */
-    void showWrapStatus(bool backward);
+    /** Aviso flutuante discreto no canto inferior direito do editor (como no
+     *  Kate): ícone + texto, some sozinho. Usado para "deu a volta", "não
+     *  encontrado" e substituições. */
+    void showOverlay(const QString &text, char32_t glyph);
+    void hideOverlay();
     void replaceOne();
     void replaceAll();
     QString pattern() const;
@@ -48,9 +52,12 @@ private:
     QWidget *m_replaceRow;
     QCheckBox *m_caseSensitive;
     QCheckBox *m_wholeWord;
-    QLabel *m_status;
+    QPointer<QWidget> m_overlay;      //< aviso flutuante (filho do editor atual)
+    QLabel *m_overlayIcon = nullptr;
+    QLabel *m_overlayText = nullptr;
+    class QTimer *m_overlayTimer;
     QPushButton *m_prev;
     QPushButton *m_next;
     QColor m_iconColor;
-    QColor m_accent; //< destaque do aviso de wrap (cor de acento do tema)
+    QColor m_accent; //< cor do aviso flutuante (acento do tema)
 };
