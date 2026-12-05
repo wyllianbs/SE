@@ -478,8 +478,8 @@ sudo apt install gdb</translation>
         <translation>&lt;p&gt;&lt;b&gt;Configurações → Editor → Desempenho&lt;/b&gt; (automático por padrão) desliga o realce de sintaxe, o dobramento, o minimap, as guias de indentação e o destaque de ocorrências. &lt;b&gt;Automático&lt;/b&gt; decide ao abrir o arquivo: mais linhas ou MB que os limites definidos ali, ou uma linha com mais de 10.000 caracteres (código minificado). &lt;b&gt;Sempre&lt;/b&gt; vale para todos os arquivos. A barra de status mostra “Desempenho” enquanto ele está ativo.&lt;/p&gt;</translation>
     </message>
     <message>
-        <source>&lt;p&gt;For HTML files, %1 opens the page in the browser and reloads it as you edit. The browser keeps a persistent connection (Server-Sent Events) and reloads only when the editor sends a change — no polling requests.&lt;/p&gt;&lt;p&gt;The server (built-in or an external one such as &lt;code&gt;php -S&lt;/code&gt;), host, port, browser, reload mode and debounce delay are in &lt;b&gt;Settings → Preview&lt;/b&gt;. In &apos;On all changes&apos; mode the debounce delay (default 500 ms) avoids a reload on every keystroke.&lt;/p&gt;&lt;p&gt;If the page uses absolute paths (&lt;code&gt;/css/…&lt;/code&gt;), the server publishes the folder that contains them, and the page&apos;s JavaScript can read everything in it (hidden files are never served). To keep that within chosen folders, list them under &lt;b&gt;Settings → Preview → Access&lt;/b&gt;; empty means no restriction.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Em arquivos HTML, %1 abre a página no navegador e a recarrega enquanto você edita. O navegador mantém uma conexão persistente (Server-Sent Events) e recarrega apenas quando o editor envia uma alteração — sem requisições de sondagem.&lt;/p&gt;&lt;p&gt;O servidor (embutido ou externo, como &lt;code&gt;php -S&lt;/code&gt;), host, porta, navegador, modo de recarga e atraso do debounce ficam em &lt;b&gt;Configurações → Pré-visualização&lt;/b&gt;. No modo &apos;A cada alteração&apos; o atraso do debounce (padrão 500 ms) evita uma recarga a cada tecla.&lt;/p&gt;&lt;p&gt;Se a página usa caminhos absolutos (&lt;code&gt;/css/…&lt;/code&gt;), o servidor publica a pasta que os contém, e o JavaScript da página pode ler tudo dentro dela (arquivos ocultos nunca são servidos). Para manter isso dentro de pastas escolhidas, liste-as em &lt;b&gt;Configurações → Pré-visualização → Acesso&lt;/b&gt;; vazio significa sem restrição.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;For HTML files, %1 opens the page in the browser and reloads it as you edit. The browser keeps a persistent connection (Server-Sent Events) and reloads only when the editor sends a change — no polling requests.&lt;/p&gt;&lt;p&gt;The server (built-in or an external one such as &lt;code&gt;php -S&lt;/code&gt;), host, port (fixed, 8080 by default, or a random free one), browser, reload mode and debounce delay are in &lt;b&gt;Settings → Preview&lt;/b&gt;. In &apos;On all changes&apos; mode the debounce delay (default 500 ms) avoids a reload on every keystroke.&lt;/p&gt;&lt;p&gt;If the page uses absolute paths (&lt;code&gt;/css/…&lt;/code&gt;), the server publishes the folder that contains them, and the page&apos;s JavaScript can read everything in it (hidden files are never served). To keep that within chosen folders, list them under &lt;b&gt;Settings → Preview → Access&lt;/b&gt;; empty means no restriction.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;Em arquivos HTML, %1 abre a página no navegador e a recarrega enquanto você edita. O navegador mantém uma conexão persistente (Server-Sent Events) e recarrega apenas quando o editor envia uma alteração — sem requisições de sondagem.&lt;/p&gt;&lt;p&gt;O servidor (embutido ou externo, como &lt;code&gt;php -S&lt;/code&gt;), host, porta (fixa, 8080 por padrão, ou uma livre aleatória), navegador, modo de recarga e atraso do debounce ficam em &lt;b&gt;Configurações → Pré-visualização&lt;/b&gt;. No modo &apos;A cada alteração&apos; o atraso do debounce (padrão 500 ms) evita uma recarga a cada tecla.&lt;/p&gt;&lt;p&gt;Se a página usa caminhos absolutos (&lt;code&gt;/css/…&lt;/code&gt;), o servidor publica a pasta que os contém, e o JavaScript da página pode ler tudo dentro dela (arquivos ocultos nunca são servidos). Para manter isso dentro de pastas escolhidas, liste-as em &lt;b&gt;Configurações → Pré-visualização → Acesso&lt;/b&gt;; vazio significa sem restrição.&lt;/p&gt;</translation>
     </message>
 </context>
 <context>
@@ -1675,6 +1675,10 @@ sudo apt install gdb</translation>
         <source>Live preview refused: the page is outside the folders allowed in Settings → Preview.</source>
         <translation>Pré-visualização recusada: a página está fora das pastas permitidas em Configurações → Pré-visualização.</translation>
     </message>
+    <message>
+        <source>Port %1 is in use by another program — choose another port or enable “Random port” in Settings → Preview.</source>
+        <translation>A porta %1 está em uso por outro programa — escolha outra porta ou ative “Porta aleatória” em Configurações → Pré-visualização.</translation>
+    </message>
 </context>
 <context>
     <name>NewFileDialog</name>
@@ -2648,6 +2652,14 @@ ex.: ~/www
     <message>
         <source>Access</source>
         <translation>Acesso</translation>
+    </message>
+    <message>
+        <source>Random port</source>
+        <translation>Porta aleatória</translation>
+    </message>
+    <message>
+        <source>Let the system pick a free port each time instead of the port above</source>
+        <translation>Deixa o sistema escolher uma porta livre a cada vez, em vez da porta acima</translation>
     </message>
 </context>
 <context>

@@ -132,6 +132,7 @@ private:
     QLabel *m_previewHint = nullptr;
     QLineEdit *m_previewHost = nullptr;
     QSpinBox *m_previewPort = nullptr;
+    QCheckBox *m_previewRandomPort = nullptr;
     QComboBox *m_previewBrowser = nullptr;
     QComboBox *m_previewReload = nullptr;
     QComboBox *m_runFocus = nullptr;

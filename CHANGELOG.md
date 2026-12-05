@@ -3,6 +3,14 @@
 All notable changes are also published on the
 [GitHub releases](https://github.com/wyllianbs/SE/releases) page.
 
+## 1.0.1 — 2026-12-05
+
+- **The live preview honors the port set in Settings ▸ Preview** (8080 by
+  default). Before, when that port was taken by another program, it silently
+  switched to a random port; now it says the port is in use. A new **Random
+  port** option lets the system pick a free port each time, for those who
+  prefer it.
+
 ## 1.0.0 — 2026-12-03
 
 - **Ctrl+F no longer closes the find bar.** As in most editors, *Find*

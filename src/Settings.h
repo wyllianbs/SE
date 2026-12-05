@@ -142,6 +142,7 @@ struct AppSettings
     QString previewCommand;      //< servidor externo, ex. "php -S {host}:{port}"; vazio = servidor embutido
     QString previewHost = QStringLiteral("127.0.0.1");
     int previewPort = 8080;
+    bool previewRandomPort = false; //< porta livre escolhida pelo sistema (ignora previewPort)
     QString previewBrowser;      //< comando do navegador; vazio = padrão do sistema
     int previewReload = 1;         //< 0 = nunca, 1 = a cada mudança, 2 = por intervalo
     int previewReloadInterval = 3; //< segundos (modo intervalo)

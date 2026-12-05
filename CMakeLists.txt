@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(slayer-editor VERSION 1.0.0 LANGUAGES CXX)
+project(slayer-editor VERSION 1.0.1 LANGUAGES CXX)
 
 # Sem tipo de build (cmake -S . -B build), o binário sairia sem otimização.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)

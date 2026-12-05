@@ -224,6 +224,7 @@ QJsonObject AppSettings::toJson() const
     o[QStringLiteral("previewCommand")] = previewCommand;
     o[QStringLiteral("previewHost")] = previewHost;
     o[QStringLiteral("previewPort")] = previewPort;
+    o[QStringLiteral("previewRandomPort")] = previewRandomPort;
     o[QStringLiteral("previewBrowser")] = previewBrowser;
     o[QStringLiteral("previewReload")] = previewReload;
     o[QStringLiteral("previewReloadInterval")] = previewReloadInterval;
@@ -339,6 +340,7 @@ AppSettings AppSettings::fromJson(const QJsonObject &o)
     s.previewCommand = str("previewCommand", s.previewCommand);
     s.previewHost = str("previewHost", s.previewHost);
     s.previewPort = qBound(1, num("previewPort", s.previewPort), 65535);
+    s.previewRandomPort = flag("previewRandomPort", s.previewRandomPort);
     s.previewBrowser = str("previewBrowser", s.previewBrowser);
     s.previewReload = qBound(0, num("previewReload", s.previewReload), 2);
     s.previewReloadInterval = qBound(1, num("previewReloadInterval", s.previewReloadInterval), 3600);

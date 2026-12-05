@@ -2462,7 +2462,16 @@ void MainWindow::previewCurrent(CodeEditor *editor)
     }
     const QString relPath = QString::fromUtf8(QUrl::toPercentEncoding(QDir(root).relativeFilePath(info.absoluteFilePath()), "/"));
     const QString host = m_settings.previewHost.isEmpty() ? QStringLiteral("127.0.0.1") : m_settings.previewHost;
-    const int port = m_settings.previewPort;
+    // Porta fixa das configurações (padrão 8080) ou, se marcado, uma livre (0).
+    const bool randomPort = m_settings.previewRandomPort;
+    const quint16 port = randomPort ? 0 : quint16(m_settings.previewPort);
+    // Porta fixa ocupada: avisa em vez de trocar escondido por outra.
+    auto portBusy = [this](quint16 busy) {
+        statusBar()->showMessage(tr("Port %1 is in use by another program — choose another port or enable "
+                                    "“Random port” in Settings → Preview.").arg(busy), 10000);
+        if (m_livePreviewAction)
+            m_livePreviewAction->setChecked(false);
+    };
     QUrl url;
     bool delay = false;
 
@@ -2471,9 +2480,12 @@ void MainWindow::previewCurrent(CodeEditor *editor)
         if (!m_preview)
             m_preview = new PreviewServer(this);
         if (!m_preview->isRunning() || m_preview->rootDir() != root || m_preview->host() != host
-            || m_preview->port() != port) {
-            if (!m_preview->start(root, host, port) && !m_preview->start(root, host, 0)) {
-                statusBar()->showMessage(tr("Could not start the preview server."), 5000);
+            || (!randomPort && m_preview->port() != port)) {
+            if (!m_preview->start(root, host, port)) {
+                if (randomPort)
+                    statusBar()->showMessage(tr("Could not start the preview server."), 5000);
+                else
+                    portBusy(port);
                 return;
             }
         }
@@ -2500,7 +2512,7 @@ void MainWindow::previewCurrent(CodeEditor *editor)
         // "frente") é o do comando quando ele traz host:porta; senão, o Host/porta
         // das configurações. O backend roda numa porta interna livre.
         QString frontHost = host;
-        quint16 frontPort = quint16(port);
+        quint16 frontPort = port;
         QString cmd = m_settings.previewCommand;
 
         // Só escolhe uma nova porta interna quando o backend precisa (re)iniciar;
@@ -2530,12 +2542,12 @@ void MainWindow::previewCurrent(CodeEditor *editor)
             // A porta escrita no comando é onde o preview abre; o backend usa a interna.
             if (!mm.captured(1).isEmpty() && mm.captured(1) != QLatin1String("0.0.0.0"))
                 frontHost = mm.captured(1);
-            frontPort = quint16(mm.captured(2).toInt());
+            frontPort = randomPort ? 0 : quint16(mm.captured(2).toInt());
             cmd.replace(mm.capturedStart(2), mm.capturedLength(2), QString::number(backendPort));
         }
 
         const QStringList parts = QProcess::splitCommand(cmd);
-        if (parts.isEmpty() || backendPort == 0 || frontPort == 0) {
+        if (parts.isEmpty() || backendPort == 0 || (frontPort == 0 && !randomPort)) {
             statusBar()->showMessage(tr("Could not determine the preview server address."), 5000);
             return;
         }
@@ -2557,9 +2569,13 @@ void MainWindow::previewCurrent(CodeEditor *editor)
         }
         if (!m_preview)
             m_preview = new PreviewServer(this);
-        if (!m_preview->isRunning() || m_preview->host() != frontHost || m_preview->port() != frontPort) {
-            if (!m_preview->start(root, frontHost, frontPort) && !m_preview->start(root, frontHost, 0)) {
-                statusBar()->showMessage(tr("Could not start the preview proxy."), 5000);
+        if (!m_preview->isRunning() || m_preview->host() != frontHost
+            || (!randomPort && m_preview->port() != frontPort)) {
+            if (!m_preview->start(root, frontHost, frontPort)) {
+                if (randomPort)
+                    statusBar()->showMessage(tr("Could not start the preview proxy."), 5000);
+                else
+                    portBusy(frontPort);
                 return;
             }
         }

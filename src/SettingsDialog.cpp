@@ -772,6 +772,11 @@ QWidget *SettingsDialog::buildPreviewPage()
     hp->addWidget(m_previewHost, 1);
     hp->addWidget(new QLabel(QStringLiteral(":")));
     hp->addWidget(m_previewPort);
+    // Porta aleatória: o sistema escolhe uma livre (útil se a porta fixa estiver ocupada).
+    m_previewRandomPort = new QCheckBox(tr("Random port"));
+    m_previewRandomPort->setToolTip(tr("Let the system pick a free port each time instead of the port above"));
+    connect(m_previewRandomPort, &QCheckBox::toggled, m_previewPort, &QWidget::setDisabled);
+    hp->addWidget(m_previewRandomPort);
     server->addRow(tr("Host / port"), hp);
     server->addRow(tr("Browser"), m_previewBrowser);
     m_previewCoi = new QCheckBox(tr("Cross-origin isolation (COOP/COEP)"));
@@ -1532,6 +1537,8 @@ void SettingsDialog::setForm(const AppSettings &s)
     m_previewCommand->setText(s.previewCommand);
     m_previewHost->setText(s.previewHost);
     m_previewPort->setValue(s.previewPort);
+    m_previewRandomPort->setChecked(s.previewRandomPort);
+    m_previewPort->setDisabled(s.previewRandomPort);
     m_previewBrowser->setCurrentIndex(qMax(0, m_previewBrowser->findData(s.previewBrowser)));
     m_previewReload->setCurrentIndex(qMax(0, m_previewReload->findData(s.previewReload)));
     m_runFocus->setCurrentIndex(qMax(0, m_runFocus->findData(s.runFocus)));
@@ -1646,6 +1653,7 @@ AppSettings SettingsDialog::settings() const
     s.previewHost = m_previewHost->text().trimmed().isEmpty() ? QStringLiteral("127.0.0.1")
                                                               : m_previewHost->text().trimmed();
     s.previewPort = m_previewPort->value();
+    s.previewRandomPort = m_previewRandomPort->isChecked();
     s.previewBrowser = m_previewBrowser->currentData().toString();
     s.previewReload = m_previewReload->currentData().toInt();
     s.runFocus = m_runFocus->currentData().toInt();
