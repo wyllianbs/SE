@@ -199,8 +199,7 @@ QWidget *TerminalDock::buildTitleBar()
 
     connect(makeButton(Icons::Clear, tr("Clear")),
             &QToolButton::clicked, this, [this]() {
-                if (QTermWidget *t = current())
-                    t->clear();
+                clearTerminal(current());
             });
     connect(makeButton(Icons::Float, tr("Detach or re-dock")),
             &QToolButton::clicked, this, [this]() { setFloating(!isFloating()); });
@@ -342,7 +341,7 @@ void TerminalDock::showTerminalMenu(QTermWidget *term, const QPoint &globalPos)
     menu.addSeparator();
     menu.addAction(tr("Find…"), term, &QTermWidget::toggleShowSearchBar)
         ->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F));
-    menu.addAction(tr("Clear Terminal and History"), term, &QTermWidget::clear);
+    menu.addAction(tr("Clear Terminal and History"), this, [this, term]() { clearTerminal(term); });
     menu.addAction(tr("Save Output As…"), this, [this, term]() {
         const QString path = QFileDialog::getSaveFileName(this, tr("Save Output As"),
                                                           QDir(term->workingDirectory()).filePath(QStringLiteral("terminal.txt")));
@@ -518,6 +517,20 @@ void TerminalDock::releaseDebugTty()
     if (fg > 0 && fg != term->getShellPID() && comm.open(QIODevice::ReadOnly)
         && comm.readAll().trimmed() == "sleep")
         term->sendText(QStringLiteral("\x03"));
+}
+
+void TerminalDock::clearTerminal(QTermWidget *term)
+{
+    if (!term)
+        return;
+    term->clear(); // tela + histórico; o shell não fica sabendo e não redesenha o prompt
+    // Shell à espera no prompt: Ctrl+L (clear-screen do readline) redesenha o
+    // prompt, mantendo o que já estava digitado. Com um programa rodando, a
+    // tecla iria para ele: aí só limpa.
+    const int fg = term->getForegroundProcessId();
+    if (fg <= 0 || fg == term->getShellPID())
+        term->sendText(QStringLiteral("\x0c"));
+    term->setFocus();
 }
 
 void TerminalDock::closeTerminal(int index)

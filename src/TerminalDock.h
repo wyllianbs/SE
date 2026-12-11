@@ -51,6 +51,8 @@ public:
     /** Garante uma aba de shell com o prompt pronto (cria se preciso) e a foca. */
     void ensureShell();
     void closeTerminal(int index);
+    /** Limpa a tela e o histórico e devolve o prompt do shell (se ele estiver à espera). */
+    void clearTerminal(QTermWidget *term);
     /**
      * Aba sem shell (PTY livre) para o programa depurado: devolve o caminho do
      * TTY (/dev/pts/N), que o gdb usa com "set inferior-tty".

@@ -273,6 +273,24 @@ while True:
         QTRY_VERIFY_WITH_TIMEOUT(m_terminal->current() && m_terminal->current()->getShellPID() > 0, 15000);
     }
 
+    // Limpar o terminal (botão ou menu) devolve o prompt do shell, em vez de
+    // deixar a tela vazia até o usuário teclar Enter.
+    void clearKeepsPrompt()
+    {
+        m_terminal->ensureShell();
+        QTermWidget *t = m_terminal->current();
+        QVERIFY(t);
+        auto screenText = [t]() {
+            t->setSelectionStart(0, 0);
+            t->setSelectionEnd(t->screenLinesCount(), t->screenColumnsCount());
+            const QString text = t->selectedText().trimmed();
+            return text;
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(!screenText().isEmpty(), 15000); // prompt inicial
+        m_terminal->clearTerminal(t);
+        QTRY_VERIFY_WITH_TIMEOUT(!screenText().isEmpty(), 5000);  // prompt de volta
+    }
+
     void terminalHasCopyPasteMenu()
     {
         QTermWidget *t = m_terminal->current();

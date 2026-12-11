@@ -3,6 +3,14 @@
 All notable changes are also published on the
 [GitHub releases](https://github.com/wyllianbs/SE/releases) page.
 
+## 1.0.3 — 2026-12-11
+
+- **Clearing the terminal brings the prompt back.** The *Clear* button on the
+  terminal title bar and *Clear Terminal and History* in its context menu used
+  to leave an empty screen until you pressed Enter; now the shell prompt is
+  redrawn right away (keeping anything already typed). When a program is
+  running, the terminal is just cleared.
+
 ## 1.0.2 — 2026-12-05
 
 - **Find/Replace messages are now a discreet overlay, like in Kate.** "Search
