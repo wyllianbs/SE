@@ -2336,6 +2336,18 @@ void MainWindow::runCurrent(bool interactive)
         statusBar()->showMessage(tr("Use the Live Preview button to open HTML in the browser."), 4000);
         return;
     }
+    // go.mod: "rodar" = executar o módulo da pasta ("go run ."), não o arquivo.
+    if (!interactive && editor->language().id == QLatin1String("go")
+        && QFileInfo(editor->filePath()).suffix().toLower() == QLatin1String("mod")) {
+        TerminalDock::RunFocus f = TerminalDock::RunFocus::Terminal;
+        if (m_settings.runFocus == 1)
+            f = TerminalDock::RunFocus::None;
+        else if (m_settings.runFocus == 2)
+            f = TerminalDock::RunFocus::OnInput;
+        if (!m_terminal->runCommand(QStringLiteral("go run ."), QFileInfo(editor->filePath()).absolutePath(), f))
+            statusBar()->showMessage(tr("Not run: the file or folder name contains control characters — rename it."), 8000);
+        return;
+    }
     // Makefile / GNUmakefile: "rodar" = acionar o build system. Num projeto,
     // equivale ao Run Project (F4), usando o Configure Project Commands; num
     // arquivo solto (sem pasta aberta), roda "make" na pasta dele.

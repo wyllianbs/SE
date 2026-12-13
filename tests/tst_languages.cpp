@@ -1,7 +1,9 @@
 #include "../src/Language.h"
 #include "../src/Settings.h"
+#include "../src/LspManager.h"
 
 #include <QCoreApplication>
+#include <QJsonObject>
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
@@ -336,6 +338,33 @@ private Q_SLOTS:
         QVERIFY2(cmd.contains(QLatin1String("'./@opts.c'")), qPrintable(cmd));
         QVERIFY2(cmd.contains(QLatin1String("'./-fplugin=x.c'")), qPrintable(cmd));
         QVERIFY2(!cmd.contains(QChar(0x15)), qPrintable(cmd));
+    }
+
+    // Go reconhece também .mod (go.mod), mas ele nunca entra no %F do "go run",
+    // vai ao gopls como "go.mod" e configurações antigas ("go") ganham "mod".
+    void goModExtension()
+    {
+        QCOMPARE(Language::forFileName(QStringLiteral("go.mod")).id, QStringLiteral("go"));
+        QVERIFY(Language::splitExtensions(AppSettings::defaultLanguageConfig(QStringLiteral("go")).extensions)
+                    .contains(QStringLiteral("mod")));
+        QTemporaryDir dir;
+        auto wr = [&](const QString &n, const QByteArray &c) {
+            QFile f(dir.filePath(n));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(c);
+        };
+        wr(QStringLiteral("main.go"), "package main\nfunc main() { hello() }\n");
+        wr(QStringLiteral("util.go"), "package main\nfunc hello() {}\n");
+        wr(QStringLiteral("go.mod"), "module demo\n\ngo 1.22\n");
+        const QString cmd = Language::byId(QStringLiteral("go"))
+                                .commandFor(dir.filePath(QStringLiteral("main.go")), QStringLiteral("go"), QString());
+        QVERIFY2(cmd.contains(QLatin1String("'./util.go'")), qPrintable(cmd));
+        QVERIFY2(!cmd.contains(QLatin1String("go.mod")), qPrintable(cmd));
+        QCOMPARE(LspManager::lspLanguageId(QStringLiteral("go"), QStringLiteral("/p/go.mod")), QStringLiteral("go.mod"));
+        QCOMPARE(LspManager::lspLanguageId(QStringLiteral("go"), QStringLiteral("/p/main.go")), QStringLiteral("go"));
+        QJsonObject langs{{"go", QJsonObject{{"tool", "go"}, {"extensions", "go"}}}};
+        const AppSettings migrated = AppSettings::fromJson(QJsonObject{{"languages", langs}});
+        QCOMPARE(migrated.languageConfig(QStringLiteral("go")).extensions, QStringLiteral("go mod"));
     }
 
     void controlCharsDetected()

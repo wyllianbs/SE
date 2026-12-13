@@ -156,10 +156,13 @@ bool LspManager::isInstalled(const QString &command)
     return !args.isEmpty() && !QStandardPaths::findExecutable(args.first()).isEmpty();
 }
 
-QString LspManager::lspLanguageId(const QString &id)
+QString LspManager::lspLanguageId(const QString &id, const QString &filePath)
 {
     if (id == QLatin1String("bash"))
         return QStringLiteral("shellscript");
+    // go.mod é da linguagem Go no editor, mas o gopls o trata como "go.mod".
+    if (id == QLatin1String("go") && QFileInfo(filePath).suffix().toLower() == QLatin1String("mod"))
+        return QStringLiteral("go.mod");
     return id; // c, cpp, python, javascript, rust, go, java
 }
 
@@ -380,7 +383,7 @@ void LspManager::attach(Document *doc)
         version = 1;
         c->notify(QStringLiteral("textDocument/didOpen"),
                   QJsonObject{{"textDocument", QJsonObject{{"uri", uri},
-                                                           {"languageId", lspLanguageId(id)},
+                                                           {"languageId", lspLanguageId(id, doc->filePath())},
                                                            {"version", version},
                                                            {"text", text}}}});
     };

@@ -63,7 +63,7 @@ LanguageConfig AppSettings::defaultLanguageConfig(const QString &id)
     if (id == QLatin1String("rust"))
         return {QStringLiteral("rustc"), QStringLiteral("-O"), QStringLiteral("rs")};
     if (id == QLatin1String("go"))
-        return {QStringLiteral("go"), QString(), QStringLiteral("go")};
+        return {QStringLiteral("go"), QString(), QStringLiteral("go mod")}; // mod: go.mod
     if (id == QLatin1String("javascript"))
         return {QStringLiteral("node"), QString(), QStringLiteral("js mjs cjs")};
     if (id == QLatin1String("java"))
@@ -353,8 +353,12 @@ AppSettings AppSettings::fromJson(const QJsonObject &o)
     const QJsonObject langs = o.value(QStringLiteral("languages")).toObject();
     for (auto it = langs.begin(); it != langs.end(); ++it) {
         const QJsonObject l = it.value().toObject();
+        QString extensions = l.value("extensions").toString();
+        // Até a 1.0.x o Go tinha só "go": quem não mexeu ganha também "mod" (go.mod).
+        if (it.key() == QLatin1String("go") && extensions.trimmed() == QLatin1String("go"))
+            extensions = QStringLiteral("go mod");
         s.languages.insert(it.key(), {l.value("tool").toString(), l.value("flags").toString(),
-                                      l.value("extensions").toString(),
+                                      extensions,
                                       l.value("runAfterBuild").toBool(true),
                                       l.value("name").toString().trimmed(),
                                       l.value("icon").toString().trimmed()});

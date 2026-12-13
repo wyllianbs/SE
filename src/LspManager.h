@@ -78,6 +78,8 @@ public:
     static bool isInstalled(const QString &command);
     /** Linguagens com servidor conhecido, na ordem exibida em Settings. */
     static QStringList languages();
+    /** languageId do LSP para uma linguagem do editor (bash → shellscript, go.mod → "go.mod"). */
+    static QString lspLanguageId(const QString &languageId, const QString &filePath = QString());
 
     void setSettings(const AppSettings &settings);
     /** Pasta do projeto aberto (vazio = nenhum): vira a raiz dos servidores para os arquivos dela. */
@@ -151,7 +153,6 @@ private:
     QString m_projectRoot;
     void sendChange(Document *doc);
     QString commandFor(const QString &languageId) const;
-    static QString lspLanguageId(const QString &languageId);
     QString rootFor(const QString &filePath) const;
     void onDiagnostics(const QString &uri, const QJsonArray &list);
 

@@ -3,6 +3,14 @@
 All notable changes are also published on the
 [GitHub releases](https://github.com/wyllianbs/SE/releases) page.
 
+## 1.0.4 — 2026-12-13
+
+- **Go now also covers `.mod` files** (`go.mod`), in Settings ▸ Languages and by
+  default: they open with Go highlighting and the language server (`gopls`
+  gets them as `go.mod`). Run (F5) on `go.mod` runs the module (`go run .`), and
+  `go.mod` is never passed to `go run` as a source when running a `.go` file.
+  Saved settings that still list only `go` gain `mod` automatically.
+
 ## 1.0.3 — 2026-12-11
 
 - **Clearing the terminal brings the prompt back.** The *Clear* button on the

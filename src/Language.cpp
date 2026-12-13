@@ -104,7 +104,7 @@ QList<Language> buildLanguages()
         "//", "/*", "*/",
         QStringLiteral("mkdir -p {out} && {tool} {flags} %f -o {out}/%b && {out}/%b")});
 
-    list.append({QStringLiteral("go"), QStringLiteral("Go"), {"go"},
+    list.append({QStringLiteral("go"), QStringLiteral("Go"), {"go", "mod"},
         {"break", "default", "func", "interface", "select", "case", "defer", "go", "map",
          "struct", "chan", "else", "goto", "package", "switch", "const", "fallthrough", "if",
          "range", "type", "continue", "for", "import", "return", "var", "true", "false", "nil"},
@@ -511,12 +511,13 @@ QString Language::commandFor(const QString &filePath, const QString &tool, const
     };
     // %F: o arquivo atual mais os outros fontes da mesma linguagem na pasta que
     // NÃO têm seu próprio main() — liga módulos auxiliares (ex.: calc.c) sem
-    // puxar outros programas. Headers (.h/.hpp…) nunca são compilados. Cada
+    // puxar outros programas. Headers (.h/.hpp…) e o go.mod (.mod) nunca entram. Cada
     // nome leva "./" na frente: um vizinho "@x.c" ou "-fplugin=….c" não pode
     // virar opção do compilador; nomes com caracteres de controle ficam de fora.
     if (cmd.contains(QLatin1String("%F"))) {
         static const QSet<QString> headerExt{QStringLiteral("h"), QStringLiteral("hpp"),
-                                              QStringLiteral("hh"), QStringLiteral("hxx")};
+                                              QStringLiteral("hh"), QStringLiteral("hxx"),
+                                              QStringLiteral("mod")};
         QStringList sources{shellQuote(QStringLiteral("./") + info.fileName())};
         QStringList filters;
         for (const QString &ext : extensions)
